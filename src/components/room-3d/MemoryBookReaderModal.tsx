@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   Bookmark,
@@ -39,10 +39,157 @@ interface MemoryBookReaderModalProps {
   onZoomImage?: (id: string) => void;
 }
 
+interface ActiveTurnState {
+  id: number;
+  from: number;
+  to: number;
+  dir: 1 | -1;
+}
+
+function LeftPhotoPage({
+  book,
+  page,
+  spreadIndex,
+  onZoomImage,
+}: {
+  book: MemoryBookData;
+  page: BookMemoryPage;
+  spreadIndex: number;
+  onZoomImage?: (id: string) => void;
+}) {
+  const pageNum = spreadIndex * 2 + 1;
+  return (
+    <div
+      className="relative flex h-full w-full flex-col justify-between bg-[#fffaf0] p-4 sm:p-6"
+      style={{
+        backgroundImage:
+          'radial-gradient(rgba(120,90,40,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0) 82%, rgba(56,36,12,0.13) 100%)',
+        backgroundSize: '18px 18px, 100% 100%',
+      }}
+    >
+      <div className="mb-2 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7a6443]">
+        <span className="truncate">{book.subtitle}</span>
+        <span className="shrink-0 font-mono">P.{String(pageNum).padStart(2, '0')}</span>
+      </div>
+
+      <div className="relative my-auto flex flex-col items-center">
+        <div className="relative w-full overflow-hidden rounded-xl border-[2.5px] border-[#0e0e2c] bg-[#f6ecd7] p-2 shadow-[0_6px_0_0_#c9b58e]">
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[#0e0e2c]/30 bg-[#fff8ec]">
+            {page.image ? (
+              <ProgressiveImage
+                src={page.image}
+                alt={page.title}
+                width={640}
+                height={480}
+                fallbackName={page.title}
+                fallbackSeed={page.id}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <div className="grid h-full w-full place-items-center bg-[#fff3b0]/50 p-6 text-center">
+                <Bookmark className="h-8 w-8 text-[#4b4b63]" />
+              </div>
+            )}
+
+            {onZoomImage && page.image && (
+              <button
+                type="button"
+                onClick={() => onZoomImage(page.id)}
+                aria-label="Inspect full size photo"
+                className="ink-pill absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-extrabold text-[#0e0e2c]"
+              >
+                <Maximize2 className="h-3 w-3" />
+                Zoom
+              </button>
+            )}
+          </div>
+
+          {page.caption && (
+            <p className="mt-2 truncate px-1 text-center font-hand text-xl font-bold text-[#0e0e2c]">
+              {page.caption}
+            </p>
+          )}
+        </div>
+      </div>
+
+      <div className="mt-3 flex items-center justify-between text-[10px] font-bold text-[#7a6443]">
+        <span>SRKR · AIDS-B Archive</span>
+        <span>Plate #{spreadIndex + 1}</span>
+      </div>
+    </div>
+  );
+}
+
+function RightNotesPage({
+  book,
+  page,
+  spreadIndex,
+}: {
+  book: MemoryBookData;
+  page: BookMemoryPage;
+  spreadIndex: number;
+}) {
+  const pageNum = spreadIndex * 2 + 2;
+  return (
+    <div
+      className="relative flex h-full w-full flex-col justify-between bg-[#fffdf7] p-4 sm:p-6"
+      style={{
+        backgroundImage:
+          'repeating-linear-gradient(180deg, transparent 0px, transparent 27px, rgba(160,136,92,0.12) 28px), linear-gradient(270deg, rgba(0,0,0,0) 82%, rgba(56,36,12,0.13) 100%)',
+      }}
+    >
+      <div>
+        <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7a6443]">
+          <span className="inline-flex items-center gap-1">
+            <Bookmark className="h-3 w-3" />
+            Memory Notes
+          </span>
+          <span className="font-mono">P.{String(pageNum).padStart(2, '0')}</span>
+        </div>
+
+        <div
+          className="my-2.5 h-1.5 w-16 rounded-full border border-[#0e0e2c]"
+          style={{ backgroundColor: page.accent || book.accentHex }}
+        />
+
+        <h3 className="font-display text-xl font-extrabold leading-tight text-[#0e0e2c] sm:text-2xl">
+          {page.title}
+        </h3>
+
+        {page.subtitle && (
+          <p className="mt-1 font-mono text-xs font-bold text-[#4b4b63]">{page.subtitle}</p>
+        )}
+
+        <div className="mt-4 rounded-2xl border-2 border-[#0e0e2c]/15 bg-[#fff8ec]/90 p-3.5 shadow-xs">
+          <p className="font-hand text-xl font-bold leading-relaxed text-[#0e0e2c] sm:text-2xl">
+            “{page.story}”
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-2.5 border-t-2 border-dashed border-[#d4c4a2] pt-3">
+        <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#7a6443]">
+          <Tag className="h-3 w-3" />
+          <span>Tags &amp; Chapter Info</span>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          {page.tags.map((tag) => (
+            <span
+              key={tag}
+              className="rounded-full border-[1.5px] border-[#0e0e2c] bg-[#fff3b0] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[#0e0e2c]"
+            >
+              #{tag.replace(/^#/, '')}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 /**
- * Interactive leather-bound 2-page spread book reader:
- * left page displays the photograph, right page displays stories, details & tags,
- * with a 3D perspective page-flip animation and mobile touch swipe support.
+ * Interactive leather-bound 2-page spread book reader with a genuine
+ * 2-sided 3D hinged page leaf turning physically across the book spine.
  */
 export function MemoryBookReaderModal({
   book,
@@ -50,38 +197,71 @@ export function MemoryBookReaderModal({
   onZoomImage,
 }: MemoryBookReaderModalProps) {
   const [pageIdx, setPageIdx] = useState(0);
-  const [flipDir, setFlipDir] = useState<1 | -1>(1);
+  const [turn, setTurn] = useState<ActiveTurnState | null>(null);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const turnTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setPageIdx(0);
-    setFlipDir(1);
+    setTurn(null);
+    if (turnTimerRef.current) {
+      window.clearTimeout(turnTimerRef.current);
+      turnTimerRef.current = null;
+    }
   }, [book?.id]);
 
-  const totalPages = book?.pages.length ?? 0;
-  const current = book?.pages[pageIdx];
+  useEffect(() => {
+    return () => {
+      if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
+    };
+  }, []);
 
-  const goTo = (next: number) => {
-    if (!book || next < 0 || next >= book.pages.length || next === pageIdx) return;
-    setFlipDir(next > pageIdx ? 1 : -1);
-    setPageIdx(next);
-  };
+  const totalPages = book?.pages.length ?? 0;
+
+  const goTo = useCallback(
+    (next: number) => {
+      if (!book || next < 0 || next >= book.pages.length) return;
+      const activeFrom = turn ? turn.to : pageIdx;
+      if (next === activeFrom) return;
+
+      if (turnTimerRef.current) window.clearTimeout(turnTimerRef.current);
+      const dir: 1 | -1 = next > activeFrom ? 1 : -1;
+      const turnId = Date.now() + Math.random();
+
+      setTurn({ id: turnId, from: activeFrom, to: next, dir });
+      turnTimerRef.current = window.setTimeout(() => {
+        setPageIdx(next);
+        setTurn(null);
+        turnTimerRef.current = null;
+      }, 540);
+    },
+    [book, pageIdx, turn],
+  );
 
   useEffect(() => {
     if (!book) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        e.stopPropagation();
+      }
       if (e.key === 'Escape') onClose();
-      else if (e.key === 'ArrowRight') goTo(pageIdx + 1);
-      else if (e.key === 'ArrowLeft') goTo(pageIdx - 1);
+      else if (e.key === 'ArrowRight') goTo((turn ? turn.to : pageIdx) + 1);
+      else if (e.key === 'ArrowLeft') goTo((turn ? turn.to : pageIdx) - 1);
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [book, goTo, onClose, pageIdx, turn]);
 
-  if (!book || !current) return null;
+  if (!book || totalPages === 0) return null;
 
-  const leftPageNum = pageIdx * 2 + 1;
-  const rightPageNum = pageIdx * 2 + 2;
+  const activeIdx = turn ? turn.to : pageIdx;
+  // Underlying left & right stationary pages during an active turn:
+  const baseLeftIdx = turn ? (turn.dir === 1 ? turn.from : turn.to) : pageIdx;
+  const baseRightIdx = turn ? (turn.dir === 1 ? turn.to : turn.from) : pageIdx;
+
+  const baseLeftPage = book.pages[baseLeftIdx] ?? book.pages[0];
+  const baseRightPage = book.pages[baseRightIdx] ?? book.pages[0];
 
   return (
     <AnimatePresence>
@@ -90,7 +270,7 @@ export function MemoryBookReaderModal({
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
         transition={{ duration: 0.16 }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e0e2c]/70 p-2.5 sm:p-6"
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e0e2c]/72 p-2.5 sm:p-6"
         onClick={onClose}
       >
         <motion.div
@@ -107,11 +287,10 @@ export function MemoryBookReaderModal({
             if (touchStartX === null) return;
             const dx = (e.changedTouches[0]?.clientX ?? touchStartX) - touchStartX;
             setTouchStartX(null);
-            if (dx < -45) goTo(pageIdx + 1);
-            else if (dx > 45) goTo(pageIdx - 1);
+            if (dx < -45) goTo(activeIdx + 1);
+            else if (dx > 45) goTo(activeIdx - 1);
           }}
           className="relative flex max-h-[92dvh] w-full max-w-4xl flex-col"
-          style={{ perspective: '1600px' }}
         >
           {/* Top Book Header Strip */}
           <div className="mb-2 flex items-center justify-between gap-2 px-1">
@@ -136,161 +315,179 @@ export function MemoryBookReaderModal({
             </button>
           </div>
 
-          {/* Hardcover Outer Binding Frame */}
+          {/* Hardcover Leather Outer Frame */}
           <div
             className="relative flex flex-1 flex-col overflow-hidden rounded-[26px] border-[3px] border-[#0e0e2c] p-2 shadow-[0_14px_0_0_#0e0e2c,0_26px_60px_rgba(0,0,0,0.5)] sm:p-3.5"
             style={{ backgroundColor: book.coverColor }}
           >
-            {/* Gold Bookmark Ribbon dangling from top spine */}
+            {/* Gold Bookmark Ribbon dangling from center spine */}
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute left-1/2 top-0 z-30 hidden h-12 w-4 -translate-x-1/2 rounded-b-sm border-x border-b border-[#0e0e2c] shadow-sm sm:block"
+              className="pointer-events-none absolute left-1/2 top-0 z-30 hidden h-12 w-4 -translate-x-1/2 rounded-b-sm border-x border-b border-[#0e0e2c] shadow-sm md:block"
               style={{
                 backgroundColor: book.accentHex,
                 clipPath: 'polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%)',
               }}
             />
 
-            {/* Stacked Paper Edge Thickness */}
-            <div className="relative flex-1 overflow-y-auto rounded-[18px] border-2 border-[#0e0e2c] bg-[#f4ead2] shadow-inner">
-              <AnimatePresence mode="wait" initial={false}>
-                <motion.div
-                  key={`${book.id}-page-${pageIdx}`}
-                  initial={{
-                    opacity: 0,
-                    rotateY: flipDir > 0 ? 18 : -18,
-                    x: flipDir > 0 ? 22 : -22,
+            {/* Open Book Paper Block with Real Deep 3D Perspective */}
+            <div
+              className="relative flex-1 overflow-y-auto md:overflow-hidden rounded-[18px] border-2 border-[#0e0e2c] bg-[#f4ead2] shadow-inner"
+              style={{ perspective: '2200px', perspectiveOrigin: '50% 45%' }}
+            >
+              {/* Stationary Two-Page Spread */}
+              <div
+                className="relative grid min-h-[340px] grid-cols-1 md:min-h-[440px] md:grid-cols-2"
+                style={{ transformStyle: 'preserve-3d' }}
+              >
+                {/* Left Resting Page */}
+                <div className="relative border-b-2 border-[#d4c4a2] md:border-b-0 md:border-r md:border-[#b7a581]">
+                  <LeftPhotoPage
+                    book={book}
+                    page={baseLeftPage}
+                    spreadIndex={baseLeftIdx}
+                    onZoomImage={onZoomImage}
+                  />
+                </div>
+
+                {/* Right Resting Page */}
+                <div className="relative">
+                  <RightNotesPage
+                    book={book}
+                    page={baseRightPage}
+                    spreadIndex={baseRightIdx}
+                  />
+                </div>
+
+                {/* Deep Physical Spine Gutter Shadow */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 left-1/2 z-10 hidden w-8 -translate-x-1/2 md:block"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, rgba(0,0,0,0) 0%, rgba(45,28,10,0.16) 46%, rgba(30,18,6,0.28) 50%, rgba(45,28,10,0.16) 54%, rgba(0,0,0,0) 100%)',
                   }}
-                  animate={{ opacity: 1, rotateY: 0, x: 0 }}
-                  exit={{
-                    opacity: 0,
-                    rotateY: flipDir > 0 ? -18 : 18,
-                    x: flipDir > 0 ? -22 : 22,
-                  }}
-                  transition={{ duration: 0.24, ease: 'easeOut' }}
-                  style={{ transformStyle: 'preserve-3d' }}
-                  className="grid min-h-[340px] grid-cols-1 md:min-h-[430px] md:grid-cols-2"
-                >
-                  {/* LEFT PAGE: ARCHIVAL PHOTOGRAPH PLATE */}
-                  <div
-                    className="relative flex flex-col justify-between border-b-2 border-[#d4c4a2] bg-[#fffaf0] p-4 sm:p-6 md:border-b-0 md:border-r-2"
+                />
+
+                {/* REAL 3D HINGED TURNING PAPER LEAF (Desktop 2-Page Physical Page Flip) */}
+                {turn && turn.dir === 1 && (
+                  <motion.div
+                    key={`turn-fwd-${turn.id}`}
+                    initial={{ rotateY: 0 }}
+                    animate={{ rotateY: -180 }}
+                    transition={{ duration: 0.54, ease: [0.645, 0.045, 0.355, 1] }}
                     style={{
-                      backgroundImage:
-                        'radial-gradient(rgba(120,90,40,0.06) 1px, transparent 1px), linear-gradient(90deg, rgba(0,0,0,0) 88%, rgba(78,52,20,0.09) 100%)',
-                      backgroundSize: '18px 18px, 100% 100%',
+                      transformOrigin: 'left center',
+                      transformStyle: 'preserve-3d',
                     }}
+                    className="pointer-events-none absolute inset-y-0 left-1/2 right-0 z-20 hidden md:block"
                   >
-                    <div className="mb-2 flex items-center justify-between text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7a6443]">
-                      <span>{book.subtitle}</span>
-                      <span className="font-mono">P.{String(leftPageNum).padStart(2, '0')}</span>
-                    </div>
-
-                    {/* Photo Mounted With Corner Tabs */}
-                    <div className="relative my-auto flex flex-col items-center">
-                      <div className="relative w-full overflow-hidden rounded-xl border-[2.5px] border-[#0e0e2c] bg-[#f6ecd7] p-2 shadow-[0_6px_0_0_#c9b58e]">
-                        <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[#0e0e2c]/30 bg-[#fff8ec]">
-                          {current.image ? (
-                            <ProgressiveImage
-                              src={current.image}
-                              alt={current.title}
-                              width={640}
-                              height={480}
-                              fallbackName={current.title}
-                              fallbackSeed={current.id}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <div className="grid h-full w-full place-items-center bg-[#fff3b0]/50 p-6 text-center">
-                              <Bookmark className="h-8 w-8 text-[#4b4b63]" />
-                            </div>
-                          )}
-
-                          {onZoomImage && current.image && (
-                            <button
-                              type="button"
-                              onClick={() => onZoomImage(current.id)}
-                              aria-label="Inspect full size photo"
-                              className="ink-pill absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-extrabold text-[#0e0e2c]"
-                            >
-                              <Maximize2 className="h-3 w-3" />
-                              Zoom
-                            </button>
-                          )}
-                        </div>
-
-                        {current.caption && (
-                          <p className="mt-2 truncate px-1 text-center font-hand text-xl font-bold text-[#0e0e2c]">
-                            {current.caption}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    <div className="mt-3 flex items-center justify-between text-[10px] font-bold text-[#7a6443]">
-                      <span>SRKR · AIDS-B Archive</span>
-                      <span>Plate #{pageIdx + 1}</span>
-                    </div>
-                  </div>
-
-                  {/* RIGHT PAGE: MEMORY STORY, INFO & TAGS */}
-                  <div
-                    className="relative flex flex-col justify-between bg-[#fffdf7] p-4 sm:p-6"
-                    style={{
-                      backgroundImage:
-                        'repeating-linear-gradient(180deg, transparent 0px, transparent 27px, rgba(160,136,92,0.12) 28px), linear-gradient(270deg, rgba(0,0,0,0) 88%, rgba(78,52,20,0.09) 100%)',
-                    }}
-                  >
-                    <div>
-                      <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7a6443]">
-                        <span className="inline-flex items-center gap-1">
-                          <Bookmark className="h-3 w-3" />
-                          Memory Notes
-                        </span>
-                        <span className="font-mono">P.{String(rightPageNum).padStart(2, '0')}</span>
-                      </div>
-
-                      <div
-                        className="my-2.5 h-1.5 w-16 rounded-full border border-[#0e0e2c]"
-                        style={{ backgroundColor: current.accent || book.accentHex }}
+                    {/* Front side of lifting right sheet (old Right Notes page) */}
+                    <div
+                      className="absolute inset-0 overflow-hidden shadow-2xl"
+                      style={{ backfaceVisibility: 'hidden' }}
+                    >
+                      <RightNotesPage
+                        book={book}
+                        page={book.pages[turn.from]}
+                        spreadIndex={turn.from}
                       />
-
-                      <h3 className="font-display text-xl font-extrabold leading-tight text-[#0e0e2c] sm:text-2xl">
-                        {current.title}
-                      </h3>
-
-                      {current.subtitle && (
-                        <p className="mt-1 font-mono text-xs font-bold text-[#4b4b63]">
-                          {current.subtitle}
-                        </p>
-                      )}
-
-                      <div className="mt-4 rounded-2xl border-2 border-[#0e0e2c]/15 bg-[#fff8ec]/85 p-3.5 shadow-xs">
-                        <p className="font-hand text-xl font-bold leading-relaxed text-[#0e0e2c] sm:text-2xl">
-                          “{current.story}”
-                        </p>
-                      </div>
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 0.28 }}
+                        transition={{ duration: 0.27 }}
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-l from-black/25 via-transparent to-black/15"
+                      />
                     </div>
 
-                    {/* Tags & Footer Info */}
-                    <div className="mt-4 space-y-2.5 border-t-2 border-dashed border-[#d4c4a2] pt-3">
-                      <div className="flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-[#7a6443]">
-                        <Tag className="h-3 w-3" />
-                        <span>Tags &amp; Chapter Info</span>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        {current.tags.map((tag) => (
-                          <span
-                            key={tag}
-                            className="rounded-full border-[1.5px] border-[#0e0e2c] bg-[#fff3b0] px-2.5 py-0.5 font-mono text-[10px] font-extrabold text-[#0e0e2c]"
-                          >
-                            #{tag.replace(/^#/, '')}
-                          </span>
-                        ))}
-                      </div>
+                    {/* Back side of turning sheet (new Left Photo page landing smoothly on Left!) */}
+                    <div
+                      className="absolute inset-0 overflow-hidden shadow-2xl"
+                      style={{
+                        backfaceVisibility: 'hidden',
+                        transform: 'rotateY(180deg)',
+                      }}
+                    >
+                      <LeftPhotoPage
+                        book={book}
+                        page={book.pages[turn.to]}
+                        spreadIndex={turn.to}
+                      />
                     </div>
-                  </div>
-                </motion.div>
-              </AnimatePresence>
+                  </motion.div>
+                )}
+
+                {turn && turn.dir === -1 && (
+                  <motion.div
+                    key={`turn-back-${turn.id}`}
+                    initial={{ rotateY: 0 }}
+                    animate={{ rotateY: 180 }}
+                    transition={{ duration: 0.54, ease: [0.645, 0.045, 0.355, 1] }}
+                    style={{
+                      transformOrigin: 'right center',
+                      transformStyle: 'preserve-3d',
+                    }}
+                    className="pointer-events-none absolute inset-y-0 left-0 right-1/2 z-20 hidden md:block"
+                  >
+                    {/* Front side of lifting left sheet (old Left Photo page) */}
+                    <div
+                      className="absolute inset-0 overflow-hidden shadow-2xl"
+                      style={{ backfaceVisibility: 'hidden' }}
+                    >
+                      <LeftPhotoPage
+                        book={book}
+                        page={book.pages[turn.from]}
+                        spreadIndex={turn.from}
+                      />
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 0.28 }}
+                        transition={{ duration: 0.27 }}
+                        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/25 via-transparent to-black/15"
+                      />
+                    </div>
+
+                    {/* Back side landing onto Right side (previous Right Notes page!) */}
+                    <div
+                      className="absolute inset-0 overflow-hidden shadow-2xl"
+                      style={{
+                        backfaceVisibility: 'hidden',
+                        transform: 'rotateY(-180deg)',
+                      }}
+                    >
+                      <RightNotesPage
+                        book={book}
+                        page={book.pages[turn.to]}
+                        spreadIndex={turn.to}
+                      />
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Mobile 3D Hinge Leaf Curl for Single-Column Portrait Screens */}
+                {turn && (
+                  <motion.div
+                    key={`turn-mob-${turn.id}`}
+                    initial={{ rotateY: 0, opacity: 1 }}
+                    animate={{
+                      rotateY: turn.dir === 1 ? -110 : 110,
+                      opacity: 0,
+                    }}
+                    transition={{ duration: 0.44, ease: [0.645, 0.045, 0.355, 1] }}
+                    style={{
+                      transformOrigin: turn.dir === 1 ? 'left center' : 'right center',
+                      transformStyle: 'preserve-3d',
+                    }}
+                    className="pointer-events-none absolute inset-0 z-20 bg-[#fffaf0] shadow-2xl md:hidden"
+                  >
+                    <RightNotesPage
+                      book={book}
+                      page={book.pages[turn.from]}
+                      spreadIndex={turn.from}
+                    />
+                  </motion.div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -298,8 +495,8 @@ export function MemoryBookReaderModal({
           <div className="mt-2.5 flex items-center justify-between gap-3 px-1">
             <button
               type="button"
-              onClick={() => goTo(pageIdx - 1)}
-              disabled={pageIdx === 0}
+              onClick={() => goTo(activeIdx - 1)}
+              disabled={activeIdx === 0}
               className="ink-pill inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-extrabold text-[#0e0e2c] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <ChevronLeft className="h-4 w-4" />
@@ -307,13 +504,13 @@ export function MemoryBookReaderModal({
             </button>
 
             <span className="rounded-full border-2 border-[#0e0e2c] bg-[#ffd93b] px-3.5 py-1 font-mono text-xs font-extrabold text-[#0e0e2c]">
-              {pageIdx + 1} / {totalPages}
+              {activeIdx + 1} / {totalPages}
             </span>
 
             <button
               type="button"
-              onClick={() => goTo(pageIdx + 1)}
-              disabled={pageIdx >= totalPages - 1}
+              onClick={() => goTo(activeIdx + 1)}
+              disabled={activeIdx >= totalPages - 1}
               className="ink-pill inline-flex items-center gap-1.5 rounded-full bg-[#3ed48c] px-4 py-2 text-xs font-extrabold text-[#0e0e2c] disabled:cursor-not-allowed disabled:opacity-45"
             >
               <span>Flip Page</span>

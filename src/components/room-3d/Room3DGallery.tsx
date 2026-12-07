@@ -327,6 +327,8 @@ export function Room3DGallery({
   const [inspected, setInspected] = useState<FrameTargetInfo | null>(null);
   const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [openBook, setOpenBook] = useState<MemoryBookData | null>(null);
+  const isBookOpenRef = useRef(false);
+  isBookOpenRef.current = Boolean(openBook);
 
   const onOpenLightboxRef = useRef(onOpenLightbox);
   onOpenLightboxRef.current = onOpenLightbox;
@@ -1018,6 +1020,7 @@ export function Room3DGallery({
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isBookOpenRef.current) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       keys.add(e.key.toLowerCase());
@@ -1171,6 +1174,10 @@ export function Room3DGallery({
     const animate = () => {
       rafId = window.requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
+
+      if (isBookOpenRef.current) {
+        keys.clear();
+      }
 
       const moveSpeed = 3.8 * dt;
       const joy = touchVectorRef.current;

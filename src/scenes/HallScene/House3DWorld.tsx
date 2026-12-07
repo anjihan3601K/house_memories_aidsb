@@ -228,6 +228,8 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const [playerMini, setPlayerMini] = useState({ x: 0, z: 3.5, yaw: 0, floor: 0 });
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [openBook, setOpenBook] = useState<MemoryBookData | null>(null);
+  const isModalOpenRef = useRef(false);
+  isModalOpenRef.current = Boolean(openBook || lightboxIndex !== null);
   const [showDoorWelcome, setShowDoorWelcome] = useState(activeWall === 'center');
 
   const hallBooks = useMemo<[MemoryBookData, MemoryBookData]>(() => {
@@ -1106,6 +1108,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isModalOpenRef.current) return;
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
       keys.add(e.key.toLowerCase());
@@ -1267,6 +1270,10 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
       const dt = Math.min(0.05, clock.getDelta());
       const elapsed = clock.elapsedTime;
+
+      if (isModalOpenRef.current) {
+        keys.clear();
+      }
 
       ceilingGroup.visible = true;
 
