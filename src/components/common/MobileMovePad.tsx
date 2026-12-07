@@ -1,142 +1,99 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ChevronDown, ChevronUp } from 'lucide-react';
-import { useState, type MutableRefObject } from 'react';
-
-export type MoveDirectionKey = 'w' | 'a' | 's' | 'd' | 'look-up' | 'look-down';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 
 interface MobileMovePadProps {
-  virtualKeysRef: MutableRefObject<Set<string>>;
+  touchVectorRef: MutableRefObject<{ x: number; y: number }>;
   className?: string;
 }
 
 /**
- * Hold-to-move D-pad + vertical look buttons for touch / mobile 3D exploration.
+ * Minimal follow-touch circular thumbstick rendered only on coarse/touch screens.
+ * Zero boxy directional grid; the inner dot follows your thumb in 360 degrees.
  */
-export function MobileMovePad({ virtualKeysRef, className = '' }: MobileMovePadProps) {
-  const [activeKeys, setActiveKeys] = useState<Record<string, boolean>>({});
-  const [collapsed, setCollapsed] = useState(false);
+export function MobileMovePad({ touchVectorRef, className = '' }: MobileMovePadProps) {
+  const [isTouchDevice, setIsTouchDevice] = useState(false);
+  const [knobOffset, setKnobOffset] = useState({ x: 0, y: 0 });
+  const padRef = useRef<HTMLDivElement>(null);
+  const pointerIdRef = useRef<number | null>(null);
 
-  const setKey = (key: MoveDirectionKey, down: boolean) => {
-    if (down) {
-      virtualKeysRef.current.add(key);
-    } else {
-      virtualKeysRef.current.delete(key);
+  useEffect(() => {
+    const mq = window.matchMedia?.('(pointer: coarse)');
+    const update = () => {
+      setIsTouchDevice(Boolean(mq?.matches || navigator.maxTouchPoints > 0));
+    };
+    update();
+    mq?.addEventListener?.('change', update);
+    return () => mq?.removeEventListener?.('change', update);
+  }, []);
+
+  if (!isTouchDevice) return null;
+
+  const MAX_RADIUS = 26;
+
+  const updateStick = (clientX: number, clientY: number) => {
+    const el = padRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > MAX_RADIUS) {
+      dx = (dx / dist) * MAX_RADIUS;
+      dy = (dy / dist) * MAX_RADIUS;
     }
-    setActiveKeys((prev) => (Boolean(prev[key]) === down ? prev : { ...prev, [key]: down }));
+    setKnobOffset({ x: dx, y: dy });
+    // Normalized [-1..1]: y < 0 means thumb pushed forward -> forward speed > 0
+    touchVectorRef.current = {
+      x: dx / MAX_RADIUS,
+      y: -dy / MAX_RADIUS,
+    };
   };
 
-  const holdProps = (key: MoveDirectionKey, label: string) => ({
-    'aria-label': label,
-    type: 'button' as const,
-    onPointerDown: (e: React.PointerEvent<HTMLButtonElement>) => {
-      e.preventDefault();
-      e.stopPropagation();
-      try {
-        e.currentTarget.setPointerCapture(e.pointerId);
-      } catch {
-        // Ignore if pointer capture is unavailable
-      }
-      setKey(key, true);
-    },
-    onPointerUp: (e: React.PointerEvent<HTMLButtonElement>) => {
-      e.stopPropagation();
-      setKey(key, false);
-    },
-    onPointerCancel: () => setKey(key, false),
-    onLostPointerCapture: () => setKey(key, false),
-    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
-  });
-
-  if (collapsed) {
-    return (
-      <button
-        type="button"
-        onClick={() => setCollapsed(false)}
-        className={`ink-pill touch-none select-none rounded-full bg-[#ffd93b] px-3 py-1.5 text-[11px] font-extrabold text-[#0e0e2c] ${className}`}
-      >
-        Move Controls
-      </button>
-    );
-  }
+  const resetStick = () => {
+    pointerIdRef.current = null;
+    setKnobOffset({ x: 0, y: 0 });
+    touchVectorRef.current = { x: 0, y: 0 };
+  };
 
   return (
     <div
-      className={`touch-none select-none flex items-end gap-2 ${className}`}
-      onPointerDown={(e) => e.stopPropagation()}
+      ref={padRef}
+      role="slider"
+      aria-label="Touch movement stick"
+      aria-valuetext="Drag in any direction to walk"
+      onPointerDown={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        pointerIdRef.current = e.pointerId;
+        try {
+          e.currentTarget.setPointerCapture(e.pointerId);
+        } catch {
+          // Ignore if pointer capture is unavailable
+        }
+        updateStick(e.clientX, e.clientY);
+      }}
+      onPointerMove={(e) => {
+        if (pointerIdRef.current !== e.pointerId) return;
+        e.stopPropagation();
+        updateStick(e.clientX, e.clientY);
+      }}
+      onPointerUp={(e) => {
+        if (pointerIdRef.current !== e.pointerId) return;
+        e.stopPropagation();
+        resetStick();
+      }}
+      onPointerCancel={resetStick}
+      onLostPointerCapture={resetStick}
+      onContextMenu={(e) => e.preventDefault()}
+      className={`touch-none select-none relative grid h-20 w-20 place-items-center rounded-full border-2 border-[#0e0e2c]/70 bg-white/45 shadow-md backdrop-blur-sm ${className}`}
     >
-      {/* 4-way Walk D-Pad */}
-      <div className="rounded-2xl border-2 border-[#0e0e2c] bg-white/90 p-1.5 shadow-[0_4px_0_0_#0e0e2c] backdrop-blur-xs">
-        <div className="mb-1 flex items-center justify-between px-1">
-          <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#0e0e2c]">
-            Move
-          </span>
-          <button
-            type="button"
-            onClick={() => setCollapsed(true)}
-            aria-label="Hide move buttons"
-            className="text-[10px] font-extrabold text-[#4b4b63] hover:text-[#0e0e2c]"
-          >
-            ×
-          </button>
-        </div>
-
-        <div className="grid grid-cols-3 gap-1">
-          <div />
-          <button
-            {...holdProps('w', 'Move forward')}
-            className={`grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0e0e2c] text-[#0e0e2c] transition-transform active:scale-95 ${
-              activeKeys.w ? 'bg-[#3ed48c]' : 'bg-[#ffd93b]'
-            }`}
-          >
-            <ArrowUp className="h-4 w-4 stroke-[2.6]" />
-          </button>
-          <div />
-
-          <button
-            {...holdProps('a', 'Move left')}
-            className={`grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0e0e2c] text-[#0e0e2c] transition-transform active:scale-95 ${
-              activeKeys.a ? 'bg-[#3ed48c]' : 'bg-white'
-            }`}
-          >
-            <ArrowLeft className="h-4 w-4 stroke-[2.5]" />
-          </button>
-          <button
-            {...holdProps('s', 'Move backward')}
-            className={`grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0e0e2c] text-[#0e0e2c] transition-transform active:scale-95 ${
-              activeKeys.s ? 'bg-[#3ed48c]' : 'bg-white'
-            }`}
-          >
-            <ArrowDown className="h-4 w-4 stroke-[2.5]" />
-          </button>
-          <button
-            {...holdProps('d', 'Move right')}
-            className={`grid h-10 w-10 place-items-center rounded-xl border-2 border-[#0e0e2c] text-[#0e0e2c] transition-transform active:scale-95 ${
-              activeKeys.d ? 'bg-[#3ed48c]' : 'bg-white'
-            }`}
-          >
-            <ArrowRight className="h-4 w-4 stroke-[2.5]" />
-          </button>
-        </div>
-      </div>
-
-      {/* Vertical Look Tilt Buttons (Look Up / Look Down for Overhead & Floor Views) */}
-      <div className="flex flex-col gap-1 rounded-2xl border-2 border-[#0e0e2c] bg-white/90 p-1.5 shadow-[0_4px_0_0_#0e0e2c]">
-        <button
-          {...holdProps('look-up', 'Look up')}
-          className={`grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0e0e2c] text-[#0e0e2c] ${
-            activeKeys['look-up'] ? 'bg-[#8fb8ff]' : 'bg-[#fff8ec]'
-          }`}
-        >
-          <ChevronUp className="h-4 w-4 stroke-[2.5]" />
-        </button>
-        <button
-          {...holdProps('look-down', 'Look down')}
-          className={`grid h-8 w-8 place-items-center rounded-lg border-2 border-[#0e0e2c] text-[#0e0e2c] ${
-            activeKeys['look-down'] ? 'bg-[#8fb8ff]' : 'bg-[#fff8ec]'
-          }`}
-        >
-          <ChevronDown className="h-4 w-4 stroke-[2.5]" />
-        </button>
-      </div>
+      <div
+        className="pointer-events-none h-9 w-9 rounded-full border-2 border-[#0e0e2c] bg-[#ffd93b]/95 shadow-[0_3px_0_0_#0e0e2c] transition-transform duration-75"
+        style={{
+          transform: `translate3d(${knobOffset.x}px, ${knobOffset.y}px, 0)`,
+        }}
+      />
     </div>
   );
 }

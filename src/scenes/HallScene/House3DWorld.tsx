@@ -206,7 +206,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const isFloorMode = activeWall === 'floor';
 
   const mountRef = useRef<HTMLDivElement>(null);
-  const virtualKeysRef = useRef<Set<string>>(new Set());
+  const touchVectorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const [inspected, setInspected] = useState<InteractiveTargetInfo | null>(null);
   const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [playerMini, setPlayerMini] = useState({ x: 0, z: 3.5, yaw: 0, floor: 0 });
@@ -1009,7 +1009,27 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         }
       }
 
-      if (!hitTarget) return;
+      if (!hitTarget) {
+        // Follow-touch walk: tap anywhere on floor/rug to glide smoothly toward that spot
+        const floorHits = raycaster.intersectObjects([hallFloor, hallRug, corrFloor], false);
+        if (floorHits.length > 0) {
+          const targetPt = floorHits[0].point;
+          const isUpperFloor = walkCamera.position.y > 3.5;
+          const clampedX = isUpperFloor
+            ? Math.max(-2.1, Math.min(2.1, targetPt.x))
+            : Math.max(-6.0, Math.min(6.0, targetPt.x));
+          const clampedZ = isUpperFloor
+            ? Math.max(-24.2, Math.min(-6.8, targetPt.z))
+            : Math.max(-7.2, Math.min(5.9, targetPt.z));
+          cameraGoalRef.current = {
+            pos: new THREE.Vector3(clampedX, walkCamera.position.y, clampedZ),
+            yaw,
+            pitch,
+            active: true,
+          };
+        }
+        return;
+      }
       const info = targetInfoMap.get(hitTarget);
       if (!info) return;
 
@@ -1071,17 +1091,20 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         }
       } else {
           const speed = (keys.has('shift') ? 6.2 : 3.6) * dt;
-          const vKeys = virtualKeysRef.current;
+          const joy = touchVectorRef.current;
           const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
           const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
           const move = new THREE.Vector3();
 
-          if (keys.has('w') || keys.has('arrowup') || vKeys.has('w')) move.add(forward);
-          if (keys.has('s') || keys.has('arrowdown') || vKeys.has('s')) move.sub(forward);
-          if (keys.has('d') || keys.has('arrowright') || vKeys.has('d')) move.add(right);
-          if (keys.has('a') || keys.has('arrowleft') || vKeys.has('a')) move.sub(right);
-          if (vKeys.has('look-up')) pitch = Math.min(0.85, pitch + 1.2 * dt);
-          if (vKeys.has('look-down')) pitch = Math.max(-0.6, pitch - 1.2 * dt);
+          if (keys.has('w') || keys.has('arrowup')) move.add(forward);
+          if (keys.has('s') || keys.has('arrowdown')) move.sub(forward);
+          if (keys.has('d') || keys.has('arrowright')) move.add(right);
+          if (keys.has('a') || keys.has('arrowleft')) move.sub(right);
+          if (Math.abs(joy.x) > 0.08 || Math.abs(joy.y) > 0.08) {
+            cameraGoalRef.current = null;
+            move.addScaledVector(forward, joy.y);
+            move.addScaledVector(right, joy.x);
+          }
 
         if (move.lengthSq() > 0) {
           move.normalize().multiplyScalar(speed);
@@ -1277,9 +1300,9 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         <div className="ink-card relative h-[min(64dvh,480px)] w-full overflow-hidden rounded-3xl sm:h-[580px] max-sm:landscape:h-[78dvh]">
           <div ref={mountRef} className="h-full w-full touch-none select-none cursor-grab active:cursor-grabbing" />
 
-          {/* Touch Move D-Pad + Vertical Look Controls for Mobile Portrait & Landscape */}
+          {/* Subtle follow-touch thumbstick rendered on touch/mobile screens only */}
           <MobileMovePad
-            virtualKeysRef={virtualKeysRef}
+            touchVectorRef={touchVectorRef}
             className="absolute bottom-20 left-3 z-20 sm:bottom-16"
           />
 

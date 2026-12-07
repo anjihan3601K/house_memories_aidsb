@@ -1,8 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Eye, Maximize2, Minimize2, Sparkles } from 'lucide-react';
+import { BookOpen, Eye, Maximize2, Minimize2, Sparkles } from 'lucide-react';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { MobileMovePad } from '@/components/common/MobileMovePad';
+import { MEMBERS } from '@/data/members';
+import { GROUP_PHOTOS } from '@/data/groupPhotos';
+import {
+  MemoryBookReaderModal,
+  type BookMemoryPage,
+  type MemoryBookData,
+} from './MemoryBookReaderModal';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 export interface Room3DPhotoItem {
@@ -31,12 +38,14 @@ interface Room3DGalleryProps {
   onOpenLightbox?: (id: string) => void;
 }
 
-type WallFocus = 'center' | 'left' | 'back' | 'right';
+type WallFocus = 'center' | 'left' | 'back' | 'right' | 'bookshelf';
 
 interface FrameTargetInfo {
   id: string;
+  kind?: 'frame' | 'book';
   photo: Room3DPhotoItem | null;
-  wallLabel: 'Left Wall' | 'Back Wall' | 'Right Wall';
+  book?: MemoryBookData;
+  wallLabel: 'Left Wall' | 'Back Wall' | 'Right Wall' | 'Bookshelf';
   slotNumber: number;
 }
 
@@ -205,6 +214,163 @@ function makeRoomHeaderPlaque(
   return tex;
 }
 
+function makeRoomTileTexture(isNight: boolean, accentHex: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 512;
+  const ctx = canvas.getContext('2d')!;
+
+  const tile = 128;
+  const lightTone = isNight ? '#352c52' : '#f3ead9';
+  const warmTone = isNight ? '#2a2244' : '#e6d7be';
+  const groutColor = isNight ? '#1b152c' : '#baa88c';
+
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 4; col++) {
+      const x = col * tile;
+      const y = row * tile;
+      ctx.fillStyle = (row + col) % 2 === 0 ? lightTone : warmTone;
+      ctx.fillRect(x, y, tile, tile);
+
+      // Subtle inner tile bevel highlight
+      ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(x + 4, y + 4, tile - 8, tile - 8);
+
+      // Minute geometric corner diamond inlay
+      ctx.save();
+      ctx.translate(x + tile / 2, y + tile / 2);
+      ctx.rotate(Math.PI / 4);
+      ctx.fillStyle = isNight ? 'rgba(255,217,59,0.12)' : 'rgba(133,82,45,0.07)';
+      ctx.fillRect(-7, -7, 14, 14);
+      ctx.restore();
+    }
+  }
+
+  // Subtle corner diamond rosette accent per 2x2 repeat
+  ctx.save();
+  ctx.translate(256, 256);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = accentHex;
+  ctx.globalAlpha = isNight ? 0.35 : 0.28;
+  ctx.fillRect(-10, -10, 20, 20);
+  ctx.restore();
+  ctx.globalAlpha = 1;
+
+  // Crisp tile grout grid lines
+  ctx.strokeStyle = groutColor;
+  ctx.lineWidth = 4;
+  for (let i = 0; i <= 4; i++) {
+    ctx.beginPath();
+    ctx.moveTo(i * tile, 0);
+    ctx.lineTo(i * tile, 512);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(0, i * tile);
+    ctx.lineTo(512, i * tile);
+    ctx.stroke();
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(9, 8.5);
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function makeWovenRugTexture(rugColor: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = rugColor;
+  ctx.fillRect(0, 0, 512, 384);
+
+  // Subtle woven textile ribs
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  for (let y = 0; y < 384; y += 8) {
+    ctx.fillRect(0, y, 512, 2);
+  }
+
+  // Ornate inner trim border
+  ctx.strokeStyle = '#fff8ec';
+  ctx.globalAlpha = 0.65;
+  ctx.lineWidth = 10;
+  ctx.strokeRect(22, 22, 468, 340);
+  ctx.lineWidth = 4;
+  ctx.strokeRect(38, 38, 436, 308);
+  ctx.globalAlpha = 1;
+
+  // Center medallion
+  ctx.strokeStyle = '#0e0e2c';
+  ctx.globalAlpha = 0.22;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.ellipse(256, 192, 92, 54, 0, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function makeBookCoverTexture(title: string, badge: string, bgHex: string, foilHex: string): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 256;
+  canvas.height = 360;
+  const ctx = canvas.getContext('2d')!;
+
+  ctx.fillStyle = bgHex;
+  ctx.fillRect(0, 0, 256, 360);
+
+  // Gold foil embossed border
+  ctx.strokeStyle = foilHex;
+  ctx.lineWidth = 8;
+  ctx.strokeRect(18, 18, 220, 324);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(28, 28, 200, 304);
+
+  // Badge pill on cover
+  ctx.fillStyle = foilHex;
+  ctx.fillRect(58, 56, 140, 30);
+  ctx.fillStyle = '#0e0e2c';
+  ctx.font = 'bold 15px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(badge, 128, 77);
+
+  // Book title
+  ctx.fillStyle = '#fffaf0';
+  ctx.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
+  const words = title.split(' ');
+  let line = '';
+  let y = 148;
+  for (const w of words) {
+    const test = line ? `${line} ${w}` : w;
+    if (test.length > 13) {
+      ctx.fillText(line, 128, y);
+      line = w;
+      y += 32;
+    } else {
+      line = test;
+    }
+  }
+  if (line) ctx.fillText(line, 128, y);
+
+  // Bottom school crest line
+  ctx.fillStyle = foilHex;
+  ctx.font = 'bold 14px monospace';
+  ctx.fillText('SRKR · AIDS-B', 128, 296);
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 function computeWallSlots(photoCount: number): WallSlotSpec[] {
   const slots: WallSlotSpec[] = [];
   const needTwoRows = photoCount > 12;
@@ -261,16 +427,114 @@ export function Room3DGallery({
   onOpenLightbox,
 }: Room3DGalleryProps) {
   const mountRef = useRef<HTMLDivElement>(null);
-  const virtualKeysRef = useRef<Set<string>>(new Set());
+  const touchVectorRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
   const reducedMotion = useReducedMotion();
 
   const [expanded, setExpanded] = useState(true);
   const [wallFocus, setWallFocus] = useState<WallFocus>('center');
   const [inspected, setInspected] = useState<FrameTargetInfo | null>(null);
   const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
+  const [openBook, setOpenBook] = useState<MemoryBookData | null>(null);
 
   const onOpenLightboxRef = useRef(onOpenLightbox);
   onOpenLightboxRef.current = onOpenLightbox;
+
+  // Build 2 curated Memory Books populated with all photos, stories & tags
+  const roomBooks = useMemo<MemoryBookData[]>(() => {
+    const roomPages: BookMemoryPage[] = photos.map((p, idx) => ({
+      id: p.id,
+      title: p.title,
+      image: p.src,
+      caption: p.caption || p.meta || roomSubtitle,
+      story:
+        p.caption ||
+        `Captured inside ${roomTitle} (${roomSubtitle}) — one of our unforgettable AIDS-B moments from 2023–2027.`,
+      subtitle: p.meta || `Memory Plate #${idx + 1} · ${roomTitle}`,
+      tags: [
+        roomKey,
+        'SRKR-AIDS-B',
+        p.meta?.split('·')[0]?.trim() || roomSubtitle,
+        `Plate-${idx + 1}`,
+      ].filter(Boolean),
+      accent: accentColor,
+    }));
+
+    // Ensure Book 1 always has rich pages even if a room starts with only a few custom photos
+    if (roomPages.length < 3) {
+      GROUP_PHOTOS.slice(0, 4).forEach((g, idx) => {
+        roomPages.push({
+          id: `${g.id}-room-extra-${idx}`,
+          title: g.title,
+          image: g.full,
+          caption: g.caption,
+          story: g.caption || `${g.event} (${g.year}) — treasured class snapshot from our four-year journey together.`,
+          subtitle: `${g.event} · ${g.year}`,
+          tags: [g.event, g.year, 'Batch-2023-2027', roomKey].filter(Boolean),
+          accent: accentColor,
+        });
+      });
+    }
+
+    const batchAlbumPages: BookMemoryPage[] = [
+      ...GROUP_PHOTOS.map((g) => ({
+        id: g.id,
+        title: g.title,
+        image: g.full,
+        caption: g.caption,
+        story:
+          g.caption ||
+          `${g.event} (${g.year}) — every smile in this frame reminds us why AIDS-B felt like home.`,
+        subtitle: `${g.event} · ${g.year}`,
+        tags: ['GroupAlbum', g.event, g.year, 'SRKR'].filter(Boolean),
+        accent: '#ffd93b',
+      })),
+      ...MEMBERS.filter((m) => m.photo?.full && !m.photo.full.endsWith('.svg'))
+        .slice(0, 14)
+        .map((m) => ({
+          id: `member-${m.regNo}`,
+          title: m.name,
+          image: m.photo!.full,
+          caption: m.nickname ? `“${m.nickname}”` : m.regNo,
+          story:
+            m.memory ||
+            `${m.name} (${m.regNo}) — proud member of SRKR AI&DS-B (2023–2027).`,
+          subtitle: [m.regNo, m.hometown, m.dreamJob].filter(Boolean).join(' · '),
+          tags: [
+            `Batch-${m.batch}`,
+            m.regNo.slice(-2),
+            m.hometown || 'SRKR-AIDS-B',
+            'Classmate',
+          ].filter(Boolean),
+          accent: '#3ed48c',
+        })),
+    ];
+
+    return [
+      {
+        id: `${roomKey}-chronicle`,
+        volumeLabel: 'Book I',
+        title: `${roomTitle} Chronicle`,
+        subtitle: `Room ${roomNumber} Archive`,
+        coverColor: '#283585',
+        spineColor: '#1a235e',
+        accentHex: accentColor,
+        pages: roomPages,
+      },
+      {
+        id: `${roomKey}-batch-album`,
+        volumeLabel: 'Book II',
+        title: 'AIDS-B Class Almanac',
+        subtitle: 'All Photos & Friends',
+        coverColor: '#7d2242',
+        spineColor: '#56152c',
+        accentHex: '#ffd93b',
+        pages: batchAlbumPages,
+      },
+    ];
+  }, [accentColor, photos, roomKey, roomNumber, roomSubtitle, roomTitle]);
+
+  const roomBooksRef = useRef(roomBooks);
+  roomBooksRef.current = roomBooks;
 
   const cameraGoalRef = useRef<{
     x: number;
@@ -295,6 +559,8 @@ export function Room3DGallery({
       cameraGoalRef.current = { x: 1.1, y: 1.85, z: -0.2, yaw: -Math.PI / 2, pitch: 0.02 };
     } else if (focus === 'back') {
       cameraGoalRef.current = { x: 0, y: 1.85, z: -0.8, yaw: 0, pitch: 0.04 };
+    } else if (focus === 'bookshelf') {
+      cameraGoalRef.current = { x: 2.35, y: 1.65, z: -2.05, yaw: -0.78, pitch: -0.14 };
     }
   };
 
@@ -357,13 +623,18 @@ export function Room3DGallery({
       color: isNightTerrace ? '#352752' : '#e6dcc8',
       roughness: 0.85,
     });
+    const floorTex = makeRoomTileTexture(isNightTerrace, accentColor);
+    texturesToDispose.push(floorTex);
     const floorMat = new THREE.MeshStandardMaterial({
-      color: isNightTerrace ? '#3d3356' : '#c89b6b',
-      roughness: 0.78,
+      map: floorTex,
+      roughness: 0.42,
+      metalness: 0.06,
     });
+    const rugTex = makeWovenRugTexture(roomKey === 'special-guests' ? '#b82542' : accentColor);
+    texturesToDispose.push(rugTex);
     const rugMat = new THREE.MeshStandardMaterial({
-      color: roomKey === 'special-guests' ? '#b82542' : accentColor,
-      roughness: 0.92,
+      map: rugTex,
+      roughness: 0.9,
     });
     const woodFrameMat = new THREE.MeshStandardMaterial({ color: '#4c2916', roughness: 0.55 });
     const brassMat = new THREE.MeshStandardMaterial({
@@ -379,17 +650,31 @@ export function Room3DGallery({
       side: THREE.DoubleSide,
     });
 
-    // Room Shell (13m x 4.5m x 12m)
+    // Room Shell (13m x 4.5m x 12m) + Patterned Tiled Floor
     const floor = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.2, 12.2), floorMat);
     floor.position.set(0, -0.1, 0);
     scene.add(floor);
 
     const rug = new THREE.Mesh(
-      new THREE.BoxGeometry(roomKey === 'special-guests' ? 2.4 : 6.4, 0.03, roomKey === 'special-guests' ? 9.2 : 4.8),
+      new THREE.BoxGeometry(roomKey === 'special-guests' ? 2.4 : 6.2, 0.03, roomKey === 'special-guests' ? 9.2 : 4.6),
       rugMat,
     );
-    rug.position.set(0, 0.02, -0.5);
+    rug.position.set(0, 0.02, -0.4);
     scene.add(rug);
+
+    // Minute Rug Fringe Edges
+    const fringeMat = new THREE.MeshStandardMaterial({ color: '#fff8ec', roughness: 0.95 });
+    [-1, 1].forEach((end) => {
+      const fW = roomKey === 'special-guests' ? 2.4 : 0.14;
+      const fD = roomKey === 'special-guests' ? 0.14 : 4.6;
+      const fringe = new THREE.Mesh(new THREE.BoxGeometry(fW, 0.018, fD), fringeMat);
+      fringe.position.set(
+        roomKey === 'special-guests' ? 0 : end * 3.16,
+        0.012,
+        roomKey === 'special-guests' ? -0.4 + end * 4.66 : -0.4,
+      );
+      scene.add(fringe);
+    });
 
     // Walls
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(13.2, 4.5, 0.24), wallMat);
@@ -408,18 +693,108 @@ export function Room3DGallery({
     frontWall.position.set(0, 2.25, 6.0);
     scene.add(frontWall);
 
-    // Lower wainscoting + wood rail trim around walls
+    // Lower wainscoting + crisp dark-wood chair rails, baseboards & corner pilasters
     const backWainscot = new THREE.Mesh(new THREE.BoxGeometry(12.9, 0.9, 0.08), wainscotMat);
     backWainscot.position.set(0, 0.45, -5.85);
-    scene.add(backWainscot);
+    const backChairRail = new THREE.Mesh(new THREE.BoxGeometry(12.95, 0.07, 0.11), woodFrameMat);
+    backChairRail.position.set(0, 0.92, -5.84);
+    const backSkirting = new THREE.Mesh(new THREE.BoxGeometry(12.95, 0.12, 0.1), trimMat);
+    backSkirting.position.set(0, 0.06, -5.84);
+    scene.add(backWainscot, backChairRail, backSkirting);
 
     const leftWainscot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 11.9), wainscotMat);
     leftWainscot.position.set(-6.35, 0.45, 0);
-    scene.add(leftWainscot);
+    const leftChairRail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 11.95), woodFrameMat);
+    leftChairRail.position.set(-6.34, 0.92, 0);
+    const leftSkirting = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 11.95), trimMat);
+    leftSkirting.position.set(-6.34, 0.06, 0);
+    scene.add(leftWainscot, leftChairRail, leftSkirting);
 
     const rightWainscot = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 11.9), wainscotMat);
     rightWainscot.position.set(6.35, 0.45, 0);
-    scene.add(rightWainscot);
+    const rightChairRail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.07, 11.95), woodFrameMat);
+    rightChairRail.position.set(6.34, 0.92, 0);
+    const rightSkirting = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.12, 11.95), trimMat);
+    rightSkirting.position.set(6.34, 0.06, 0);
+    scene.add(rightWainscot, rightChairRail, rightSkirting);
+
+    // 4 Architectural corner pilasters
+    [
+      [-6.3, -5.8],
+      [6.3, -5.8],
+      [-6.3, 5.8],
+      [6.3, 5.8],
+    ].forEach(([cx, cz]) => {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.24, 4.45, 0.24), wainscotMat);
+      col.position.set(cx, 2.22, cz);
+      scene.add(col);
+    });
+
+    // Minute Cozy Interior Details: 2 Potted Indoor Plants + Standing Floor Lamp + Side Table
+    const terracottaMat = new THREE.MeshStandardMaterial({ color: '#b85a3a', roughness: 0.72 });
+    const leafMat = new THREE.MeshStandardMaterial({ color: '#2e8b57', roughness: 0.58 });
+    const buildIndoorPlant = (px: number, pz: number, scale = 1) => {
+      const plant = new THREE.Group();
+      plant.position.set(px, 0, pz);
+      plant.scale.setScalar(scale);
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.42, 12), terracottaMat);
+      pot.position.y = 0.21;
+      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 12), terracottaMat);
+      rim.position.y = 0.42;
+      const soil = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, 0.03, 12),
+        new THREE.MeshStandardMaterial({ color: '#3b281c' }),
+      );
+      soil.position.y = 0.43;
+      plant.add(pot, rim, soil);
+      [
+        [0, 0.72, 0, 0.22],
+        [-0.18, 0.64, 0.12, 0.17],
+        [0.18, 0.66, -0.1, 0.17],
+        [0.08, 0.85, 0.1, 0.15],
+        [-0.1, 0.78, -0.14, 0.15],
+      ].forEach(([lx, ly, lz, r]) => {
+        const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
+        leaf.position.set(lx, ly, lz);
+        plant.add(leaf);
+      });
+      scene.add(plant);
+    };
+    buildIndoorPlant(-5.35, -4.95, 1.08);
+    buildIndoorPlant(-5.45, 3.65, 0.92);
+
+    // Warm Brass Standing Floor Lamp in Left Corner
+    const lampGroup = new THREE.Group();
+    lampGroup.position.set(-4.65, 0, -4.65);
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.05, 16), brassMat);
+    lampBase.position.y = 0.025;
+    const lampPole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.78, 10), brassMat);
+    lampPole.position.y = 0.92;
+    const lampShade = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.22, 0.34, 0.32, 16, 1, true),
+      new THREE.MeshStandardMaterial({
+        color: '#fff3c4',
+        emissive: '#ffd257',
+        emissiveIntensity: 0.55,
+        side: THREE.DoubleSide,
+      }),
+    );
+    lampShade.position.y = 1.85;
+    const lampLight = new THREE.PointLight('#ffda7a', 0.7, 7);
+    lampLight.position.set(0, 1.75, 0);
+    lampGroup.add(lampBase, lampPole, lampShade, lampLight);
+    scene.add(lampGroup);
+
+    // Cozy Round Side Table + Ceramic Coffee Cup beside Floor Lamp
+    const sideTableTop = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.05, 18), woodFrameMat);
+    sideTableTop.position.set(-3.85, 0.58, -4.65);
+    const sideTableLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.08, 0.56, 10), trimMat);
+    sideTableLeg.position.set(-3.85, 0.28, -4.65);
+    const sideCup = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.05, 0.1, 10), fringeMat);
+    sideCup.position.set(-3.78, 0.65, -4.58);
+    const coaster = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.012, 12), brassMat);
+    coaster.position.set(-3.78, 0.61, -4.58);
+    scene.add(sideTableTop, sideTableLeg, sideCup, coaster);
 
     // Ceiling / Open night sky on terrace
     if (!isNightTerrace) {
@@ -510,6 +885,142 @@ export function Room3DGallery({
       stand.position.set(0, 0.22, -3.55);
       scene.add(board, stand);
     }
+
+    // ==================== WOODEN BOOKSHELF WITH 2 CLICKABLE MEMORY BOOKS ====================
+    const bookshelfGroup = new THREE.Group();
+    bookshelfGroup.position.set(4.55, 0, -4.15);
+    bookshelfGroup.rotation.y = -0.52;
+
+    const shelfMat = new THREE.MeshStandardMaterial({ color: '#5c341c', roughness: 0.56 });
+    const shelfBackMat = new THREE.MeshStandardMaterial({ color: '#3b1f0f', roughness: 0.72 });
+    const paperEdgeMat = new THREE.MeshStandardMaterial({ color: '#fff6de', roughness: 0.85 });
+
+    // Bookcase sides, back panel & 4 horizontal shelves
+    const sideLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.88, 0.44), shelfMat);
+    sideLeft.position.set(-0.76, 0.94, 0);
+    const sideRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.88, 0.44), shelfMat);
+    sideRight.position.set(0.76, 0.94, 0);
+    const shelfBack = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.84, 0.04), shelfBackMat);
+    shelfBack.position.set(0, 0.94, -0.2);
+    bookshelfGroup.add(sideLeft, sideRight, shelfBack);
+
+    [0.14, 0.62, 1.12, 1.86].forEach((sy) => {
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.46), shelfMat);
+      plank.position.set(0, sy, 0);
+      bookshelfGroup.add(plank);
+    });
+
+    // Brass "MEMORY SHELF" nameplate on top header + small decorative pot on top
+    const shelfPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.09, 0.04), brassMat);
+    shelfPlaque.position.set(0, 1.86, 0.24);
+    bookshelfGroup.add(shelfPlaque);
+
+    const miniPot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.16, 10), terracottaMat);
+    miniPot.position.set(-0.46, 1.96, 0);
+    const miniLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), leafMat);
+    miniLeaf.position.set(-0.46, 2.09, 0);
+    bookshelfGroup.add(miniPot, miniLeaf);
+
+    // Decorative background row of muted books on bottom & top tiers
+    ['#4f6bff', '#3ed48c', '#ff8a3d', '#ffd93b', '#8fb8ff', '#ff86b8'].forEach((cHex, i) => {
+      const bgBook = new THREE.Mesh(
+        new THREE.BoxGeometry(0.075, 0.34 + (i % 2) * 0.05, 0.25),
+        new THREE.MeshStandardMaterial({ color: cHex, roughness: 0.6 }),
+      );
+      bgBook.position.set(-0.52 + i * 0.09, 0.34, -0.02);
+      bookshelfGroup.add(bgBook);
+    });
+
+    // 2 Prominent Interactive Leather Memory Books on the Reading Tier (y = 1.15)
+    interface BookAnimState {
+      pivot: THREE.Group;
+      basePos: THREE.Vector3;
+      baseRot: THREE.Euler;
+      coverPivot: THREE.Group;
+      hoverProgress: number;
+      pickProgress: number;
+    }
+    const bookAnims: BookAnimState[] = [];
+    let pickingBookIdx: number | null = null;
+    let pickingElapsed = 0;
+
+    const currentBooks = roomBooksRef.current;
+    [
+      { x: -0.3, z: 0.06, ry: 0.08, book: currentBooks[0] },
+      { x: 0.3, z: 0.06, ry: -0.08, book: currentBooks[1] },
+    ].forEach((spec, bIdx) => {
+      const bookPivot = new THREE.Group();
+      const basePos = new THREE.Vector3(spec.x, 1.38, spec.z);
+      const baseRot = new THREE.Euler(-0.18, spec.ry, 0);
+      bookPivot.position.copy(basePos);
+      bookPivot.rotation.copy(baseRot);
+
+      const bData = spec.book;
+      const coverTex = makeBookCoverTexture(bData.title, bData.volumeLabel.toUpperCase(), bData.coverColor, bData.accentHex);
+      texturesToDispose.push(coverTex);
+
+      const spineMat = new THREE.MeshStandardMaterial({ color: bData.spineColor, roughness: 0.45 });
+      const backCover = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.025), spineMat);
+      backCover.position.set(0, 0, -0.045);
+
+      const pagesBlock = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.065), paperEdgeMat);
+      pagesBlock.position.set(0.008, 0, 0);
+
+      const spineStrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.48, 0.115), spineMat);
+      spineStrip.position.set(-0.19, 0, 0);
+
+      // Hinged front cover group (swings open during pick-up animation!)
+      const coverPivot = new THREE.Group();
+      coverPivot.position.set(-0.18, 0, 0.045);
+      const frontCover = new THREE.Mesh(
+        new THREE.BoxGeometry(0.38, 0.48, 0.025),
+        [
+          spineMat,
+          spineMat,
+          spineMat,
+          spineMat,
+          new THREE.MeshBasicMaterial({ map: coverTex }),
+          spineMat,
+        ],
+      );
+      frontCover.position.set(0.18, 0, 0);
+      coverPivot.add(frontCover);
+
+      // Hover glow halo behind book
+      const bookHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), haloMat);
+      bookHalo.position.set(0, 0, -0.065);
+      bookHalo.visible = false;
+      bookHalo.name = 'highlightHalo';
+
+      bookPivot.add(bookHalo, backCover, pagesBlock, spineStrip, coverPivot);
+      bookshelfGroup.add(bookPivot);
+
+      interactables.push(bookPivot);
+      targetInfoMap.set(bookPivot, {
+        id: bData.id,
+        kind: 'book',
+        photo: null,
+        book: bData,
+        wallLabel: 'Bookshelf',
+        slotNumber: bIdx + 1,
+      });
+
+      bookAnims.push({
+        pivot: bookPivot,
+        basePos,
+        baseRot,
+        coverPivot,
+        hoverProgress: 0,
+        pickProgress: 0,
+      });
+    });
+
+    // Warm miniature reading light shining onto the 2 memory books
+    const shelfSpotLight = new THREE.PointLight('#ffd97d', 0.95, 4.5);
+    shelfSpotLight.position.set(0, 1.72, 0.35);
+    bookshelfGroup.add(shelfSpotLight);
+
+    scene.add(bookshelfGroup);
 
     // ==================== BUILD HANGING WALL PHOTO FRAMES & WIRED FAIRY LIGHTS ====================
     const slots = computeWallSlots(photos.length);
@@ -638,6 +1149,7 @@ export function Room3DGallery({
       interactables.push(frameGroup);
       targetInfoMap.set(frameGroup, {
         id: photo?.id || `slot-${idx + 1}`,
+        kind: 'frame',
         photo,
         wallLabel: slot.wallLabel,
         slotNumber: idx + 1,
@@ -691,7 +1203,12 @@ export function Room3DGallery({
 
     const setHighlight = (obj: THREE.Object3D | null, active: boolean) => {
       if (!obj) return;
-      obj.scale.setScalar(active ? frameScale * 1.1 : frameScale);
+      const info = targetInfoMap.get(obj);
+      if (info?.kind === 'book') {
+        obj.scale.setScalar(active ? 1.09 : 1);
+      } else {
+        obj.scale.setScalar(active ? frameScale * 1.1 : frameScale);
+      }
       const halo = obj.getObjectByName('highlightHalo');
       if (halo) halo.visible = active;
     };
@@ -781,13 +1298,40 @@ export function Room3DGallery({
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(interactables, true);
-      if (hits.length === 0) return;
+      if (hits.length === 0) {
+        // Follow-touch walk: tap anywhere on the tiled floor or rug to glide smoothly there
+        const floorHits = raycaster.intersectObjects([floor, rug], false);
+        if (floorHits.length > 0) {
+          const pt = floorHits[0].point;
+          cameraGoalRef.current = {
+            x: Math.max(-5.0, Math.min(5.0, pt.x)),
+            y: camera.position.y,
+            z: Math.max(-4.4, Math.min(4.7, pt.z)),
+            yaw,
+            pitch,
+          };
+        }
+        return;
+      }
 
       let obj: THREE.Object3D | null = hits[0].object;
       while (obj && !targetInfoMap.has(obj)) obj = obj.parent;
       if (!obj) return;
       const info = targetInfoMap.get(obj);
       if (!info) return;
+
+      if (info.kind === 'book' && info.book) {
+        const pickedIdx = bookAnims.findIndex((b) => b.pivot === obj);
+        if (pickedIdx >= 0 && pickingBookIdx === null) {
+          if (reducedMotion) {
+            setOpenBook(info.book);
+          } else {
+            pickingBookIdx = pickedIdx;
+            pickingElapsed = 0;
+          }
+        }
+        return;
+      }
 
       if (info.photo && onOpenLightboxRef.current) {
         onOpenLightboxRef.current(info.photo.id);
@@ -825,34 +1369,37 @@ export function Room3DGallery({
       const dt = Math.min(clock.getDelta(), 0.05);
 
       const moveSpeed = 3.8 * dt;
-      const vKeys = virtualKeysRef.current;
+      const joy = touchVectorRef.current;
       const forwardX = -Math.sin(yaw);
       const forwardZ = -Math.cos(yaw);
       const rightX = Math.cos(yaw);
       const rightZ = -Math.sin(yaw);
 
-      if (keys.has('w') || keys.has('arrowup') || vKeys.has('w')) {
+      if (keys.has('w') || keys.has('arrowup')) {
         camera.position.x += forwardX * moveSpeed;
         camera.position.z += forwardZ * moveSpeed;
         cameraGoalRef.current = null;
       }
-      if (keys.has('s') || keys.has('arrowdown') || vKeys.has('s')) {
+      if (keys.has('s') || keys.has('arrowdown')) {
         camera.position.x -= forwardX * moveSpeed;
         camera.position.z -= forwardZ * moveSpeed;
         cameraGoalRef.current = null;
       }
-      if (keys.has('a') || keys.has('arrowleft') || vKeys.has('a')) {
+      if (keys.has('a') || keys.has('arrowleft')) {
         camera.position.x -= rightX * moveSpeed;
         camera.position.z -= rightZ * moveSpeed;
         cameraGoalRef.current = null;
       }
-      if (keys.has('d') || keys.has('arrowright') || vKeys.has('d')) {
+      if (keys.has('d') || keys.has('arrowright')) {
         camera.position.x += rightX * moveSpeed;
         camera.position.z += rightZ * moveSpeed;
         cameraGoalRef.current = null;
       }
-      if (vKeys.has('look-up')) pitch = Math.min(0.68, pitch + 1.15 * dt);
-      if (vKeys.has('look-down')) pitch = Math.max(-0.55, pitch - 1.15 * dt);
+      if (Math.abs(joy.x) > 0.08 || Math.abs(joy.y) > 0.08) {
+        camera.position.x += (forwardX * joy.y + rightX * joy.x) * moveSpeed;
+        camera.position.z += (forwardZ * joy.y + rightZ * joy.x) * moveSpeed;
+        cameraGoalRef.current = null;
+      }
 
       const goal = cameraGoalRef.current;
       if (goal) {
@@ -872,6 +1419,51 @@ export function Room3DGallery({
 
       const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
       camera.quaternion.setFromEuler(euler);
+
+      // Animate book shelf hover pull-out & pick-up opening motion
+      bookAnims.forEach((b, idx) => {
+        const isHovered = hoveredFrame === b.pivot;
+        const targetHover = isHovered && pickingBookIdx === null ? 1 : 0;
+        b.hoverProgress += (targetHover - b.hoverProgress) * 0.16;
+
+        if (pickingBookIdx === idx) {
+          pickingElapsed += dt;
+          const t = Math.min(1, pickingElapsed / 0.42);
+          const ease = 1 - Math.pow(1 - t, 3);
+          b.pivot.position.set(
+            b.basePos.x * (1 - ease * 0.65),
+            b.basePos.y + ease * 0.34,
+            b.basePos.z + ease * 0.56,
+          );
+          b.pivot.rotation.set(
+            THREE.MathUtils.lerp(b.baseRot.x, -0.58, ease),
+            THREE.MathUtils.lerp(b.baseRot.y, 0, ease),
+            0,
+          );
+          b.coverPivot.rotation.y = -ease * 1.45;
+          b.pivot.scale.setScalar(1 + ease * 0.28);
+
+          if (t >= 1) {
+            const bookToOpen = roomBooksRef.current[idx];
+            pickingBookIdx = null;
+            pickingElapsed = 0;
+            // Reset shelf book cleanly right as reader opens
+            b.pivot.position.copy(b.basePos);
+            b.pivot.rotation.copy(b.baseRot);
+            b.coverPivot.rotation.y = 0;
+            b.pivot.scale.setScalar(1);
+            if (bookToOpen) setOpenBook(bookToOpen);
+          }
+        } else {
+          b.pivot.position.set(
+            b.basePos.x,
+            b.basePos.y + b.hoverProgress * 0.04,
+            b.basePos.z + b.hoverProgress * 0.1,
+          );
+          b.pivot.rotation.set(b.baseRot.x - b.hoverProgress * 0.08, b.baseRot.y, 0);
+          b.coverPivot.rotation.y = -b.hoverProgress * 0.18;
+        }
+      });
 
       renderer.render(scene, camera);
     };
@@ -941,6 +1533,7 @@ export function Room3DGallery({
                   { id: 'left', label: 'Left Wall' },
                   { id: 'back', label: 'Back Wall' },
                   { id: 'right', label: 'Right Wall' },
+                  { id: 'bookshelf', label: 'Bookshelf' },
                 ] as const
               ).map((btn) => (
                 <button
@@ -970,30 +1563,64 @@ export function Room3DGallery({
 
       {/* 3D Canvas Viewport */}
       {expanded && (
-        <div
-          className="relative h-[min(60dvh,420px)] w-full touch-none select-none sm:h-[500px] max-sm:landscape:h-[78dvh]"
-          style={{ cursor: inspected?.photo ? 'pointer' : 'grab' }}
-        >
-          <div ref={mountRef} className="h-full w-full touch-none" />
+          <div
+            className="relative h-[min(60dvh,420px)] w-full touch-none select-none sm:h-[500px] max-sm:landscape:h-[78dvh]"
+            style={{
+              cursor:
+                inspected?.kind === 'book' || inspected?.photo ? 'pointer' : 'grab',
+            }}
+          >
+            <div ref={mountRef} className="h-full w-full touch-none" />
 
-          <MobileMovePad
-            virtualKeysRef={virtualKeysRef}
-            className="absolute bottom-3 left-3 z-20"
-          />
+            <MobileMovePad
+              touchVectorRef={touchVectorRef}
+              className="absolute bottom-3 left-3 z-20"
+            />
 
-          {/* Live Cursor Hover Details Popup */}
-          {inspected && hoverScreenPos && (
-            <div
-              className="ink-card pointer-events-none absolute z-30 w-60 rounded-2xl bg-white/95 p-3 backdrop-blur-md transition-transform duration-75 sm:w-64"
-              style={{
-                left: Math.min(
-                  Math.max(12, hoverScreenPos.x + 12),
-                  Math.max(12, (mountRef.current?.clientWidth || 360) - 256),
-                ),
-                top: Math.max(12, hoverScreenPos.y - 16),
-              }}
-            >
-              {inspected.photo ? (
+            {/* Quick Pick-Book Shelf Pill on Top-Left of Canvas */}
+            <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5">
+              {roomBooks.map((bk) => (
+                <button
+                  key={bk.id}
+                  type="button"
+                  onClick={() => setOpenBook(bk)}
+                  className="ink-pill inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
+                >
+                  <BookOpen className="h-3.5 w-3.5" style={{ color: bk.coverColor }} />
+                  <span>{bk.volumeLabel}</span>
+                </button>
+              ))}
+            </div>
+
+            {/* Live Cursor Hover Details Popup */}
+            {inspected && hoverScreenPos && (
+              <div
+                className="ink-card pointer-events-none absolute z-30 w-60 rounded-2xl bg-white/95 p-3 backdrop-blur-md transition-transform duration-75 sm:w-64"
+                style={{
+                  left: Math.min(
+                    Math.max(12, hoverScreenPos.x + 12),
+                    Math.max(12, (mountRef.current?.clientWidth || 360) - 256),
+                  ),
+                  top: Math.max(12, hoverScreenPos.y - 16),
+                }}
+              >
+                {inspected.kind === 'book' && inspected.book ? (
+                  <div>
+                    <span className="inline-block rounded-full border border-[#0e0e2c] bg-[#ffd93b] px-2 py-0.5 text-[9px] font-extrabold uppercase tracking-wider text-[#0e0e2c]">
+                      {inspected.book.volumeLabel} · Memory Shelf
+                    </span>
+                    <div className="mt-1 font-display text-sm font-extrabold text-[#0e0e2c]">
+                      {inspected.book.title}
+                    </div>
+                    <p className="mt-0.5 text-[11px] font-medium text-[#4b4b63]">
+                      {inspected.book.pages.length} memory spreads inside (Photo + Info &amp; Tags)
+                    </p>
+                    <div className="mt-1.5 inline-flex items-center gap-1 text-[10px] font-extrabold text-[#15803d]">
+                      <BookOpen className="h-3 w-3" />
+                      Click book to pick up &amp; read
+                    </div>
+                  </div>
+                ) : inspected.photo ? (
                 <div className="flex items-start gap-2.5">
                   <div className="h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 border-[#0e0e2c] bg-[#fff8ec]">
                     <ProgressiveImage
@@ -1045,6 +1672,13 @@ export function Room3DGallery({
           )}
         </div>
       )}
+
+      {/* Open Hardcover Memory Book Modal (Left: Photo, Right: Notes & Tags) */}
+      <MemoryBookReaderModal
+        book={openBook}
+        onClose={() => setOpenBook(null)}
+        onZoomImage={(id) => onOpenLightboxRef.current?.(id)}
+      />
     </section>
   );
 }
