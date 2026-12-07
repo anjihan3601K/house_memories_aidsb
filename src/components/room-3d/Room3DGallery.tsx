@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { Eye, Maximize2, Minimize2, Sparkles } from 'lucide-react';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
+import { MobileMovePad } from '@/components/common/MobileMovePad';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 export interface Room3DPhotoItem {
@@ -260,6 +261,7 @@ export function Room3DGallery({
   onOpenLightbox,
 }: Room3DGalleryProps) {
   const mountRef = useRef<HTMLDivElement>(null);
+  const virtualKeysRef = useRef<Set<string>>(new Set());
   const reducedMotion = useReducedMotion();
 
   const [expanded, setExpanded] = useState(true);
@@ -303,19 +305,26 @@ export function Room3DGallery({
 
     const width = container.clientWidth || 960;
     const height = container.clientHeight || 480;
+    const initialAspect = width / Math.max(1, height);
 
     const scene = new THREE.Scene();
     const isNightTerrace = roomKey === 'terrace';
     scene.background = new THREE.Color(isNightTerrace ? '#191430' : '#f4efe4');
     scene.fog = new THREE.FogExp2(isNightTerrace ? '#191430' : '#f4efe4', 0.02);
 
-    const camera = new THREE.PerspectiveCamera(58, width / height, 0.1, 80);
+    const camera = new THREE.PerspectiveCamera(
+      initialAspect < 0.9 ? 72 : 58,
+      initialAspect,
+      0.1,
+      80,
+    );
     camera.position.set(0, 1.78, 3.9);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.touchAction = 'none';
     container.innerHTML = '';
     container.appendChild(renderer.domElement);
 
@@ -672,6 +681,7 @@ export function Room3DGallery({
     let pitch = -0.02;
     let isDraggingLook = false;
     let pointerDownPos = { x: 0, y: 0 };
+    let lastPointerPos = { x: 0, y: 0 };
     let movedDuringDrag = false;
     const keys = new Set<string>();
 
@@ -700,6 +710,7 @@ export function Room3DGallery({
       isDraggingLook = true;
       movedDuringDrag = false;
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      lastPointerPos = { x: e.clientX, y: e.clientY };
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -710,11 +721,14 @@ export function Room3DGallery({
       pointerNdc.y = -(localY / rect.height) * 2 + 1;
 
       if (isDraggingLook) {
-        const dx = e.clientX - pointerDownPos.x;
-        const dy = e.clientY - pointerDownPos.y;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) movedDuringDrag = true;
-        yaw += e.movementX * 0.0045;
-        pitch = Math.max(-0.55, Math.min(0.65, pitch - e.movementY * 0.0038));
+        const totalDx = e.clientX - pointerDownPos.x;
+        const totalDy = e.clientY - pointerDownPos.y;
+        const stepX = e.clientX - lastPointerPos.x;
+        const stepY = e.clientY - lastPointerPos.y;
+        lastPointerPos = { x: e.clientX, y: e.clientY };
+        if (Math.abs(totalDx) > 4 || Math.abs(totalDy) > 4) movedDuringDrag = true;
+        yaw += stepX * 0.0048;
+        pitch = Math.max(-0.55, Math.min(0.68, pitch - stepY * 0.004));
         cameraGoalRef.current = null;
       }
 
@@ -791,11 +805,17 @@ export function Room3DGallery({
       if (!container) return;
       const w = container.clientWidth || 960;
       const h = container.clientHeight || 480;
-      camera.aspect = w / h;
+      const nextAspect = w / Math.max(1, h);
+      camera.fov = nextAspect < 0.9 ? 72 : 58;
+      camera.aspect = nextAspect;
       camera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    resizeObserver?.observe(container);
 
     let rafId = 0;
     const clock = new THREE.Clock();
@@ -805,31 +825,34 @@ export function Room3DGallery({
       const dt = Math.min(clock.getDelta(), 0.05);
 
       const moveSpeed = 3.8 * dt;
+      const vKeys = virtualKeysRef.current;
       const forwardX = -Math.sin(yaw);
       const forwardZ = -Math.cos(yaw);
       const rightX = Math.cos(yaw);
       const rightZ = -Math.sin(yaw);
 
-      if (keys.has('w') || keys.has('arrowup')) {
+      if (keys.has('w') || keys.has('arrowup') || vKeys.has('w')) {
         camera.position.x += forwardX * moveSpeed;
         camera.position.z += forwardZ * moveSpeed;
         cameraGoalRef.current = null;
       }
-      if (keys.has('s') || keys.has('arrowdown')) {
+      if (keys.has('s') || keys.has('arrowdown') || vKeys.has('s')) {
         camera.position.x -= forwardX * moveSpeed;
         camera.position.z -= forwardZ * moveSpeed;
         cameraGoalRef.current = null;
       }
-      if (keys.has('a') || keys.has('arrowleft')) {
+      if (keys.has('a') || keys.has('arrowleft') || vKeys.has('a')) {
         camera.position.x -= rightX * moveSpeed;
         camera.position.z -= rightZ * moveSpeed;
         cameraGoalRef.current = null;
       }
-      if (keys.has('d') || keys.has('arrowright')) {
+      if (keys.has('d') || keys.has('arrowright') || vKeys.has('d')) {
         camera.position.x += rightX * moveSpeed;
         camera.position.z += rightZ * moveSpeed;
         cameraGoalRef.current = null;
       }
+      if (vKeys.has('look-up')) pitch = Math.min(0.68, pitch + 1.15 * dt);
+      if (vKeys.has('look-down')) pitch = Math.max(-0.55, pitch - 1.15 * dt);
 
       const goal = cameraGoalRef.current;
       if (goal) {
@@ -863,6 +886,8 @@ export function Room3DGallery({
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('pointerup', onPointerUp);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      resizeObserver?.disconnect();
 
       texturesToDispose.forEach((t) => t.dispose());
       scene.traverse((obj) => {
@@ -946,10 +971,15 @@ export function Room3DGallery({
       {/* 3D Canvas Viewport */}
       {expanded && (
         <div
-          className="relative h-[380px] w-full touch-none select-none sm:h-[500px]"
+          className="relative h-[min(60dvh,420px)] w-full touch-none select-none sm:h-[500px] max-sm:landscape:h-[78dvh]"
           style={{ cursor: inspected?.photo ? 'pointer' : 'grab' }}
         >
           <div ref={mountRef} className="h-full w-full touch-none" />
+
+          <MobileMovePad
+            virtualKeysRef={virtualKeysRef}
+            className="absolute bottom-3 left-3 z-20"
+          />
 
           {/* Live Cursor Hover Details Popup */}
           {inspected && hoverScreenPos && (

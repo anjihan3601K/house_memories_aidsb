@@ -16,6 +16,7 @@ import { CLASS_REPRESENTATIVES } from '@/data/crs';
 import { FIRST_FLOOR_ROOMS } from '@/data/rooms';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
+import { MobileMovePad } from '@/components/common/MobileMovePad';
 import { useAudio } from '@/hooks/useAudio';
 import { useMascot } from '@/hooks/useMascot';
 import { usePrefetch } from '@/hooks/usePrefetch';
@@ -205,6 +206,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const isFloorMode = activeWall === 'floor';
 
   const mountRef = useRef<HTMLDivElement>(null);
+  const virtualKeysRef = useRef<Set<string>>(new Set());
   const [inspected, setInspected] = useState<InteractiveTargetInfo | null>(null);
   const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [playerMini, setPlayerMini] = useState({ x: 0, z: 3.5, yaw: 0, floor: 0 });
@@ -320,11 +322,17 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
     const width = container.clientWidth || window.innerWidth;
     const height = container.clientHeight || 560;
+    const initialAspect = width / Math.max(1, height);
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0xfff8ec);
 
-    const walkCamera = new THREE.PerspectiveCamera(64, width / height, 0.1, 120);
+    const walkCamera = new THREE.PerspectiveCamera(
+      initialAspect < 0.9 ? 74 : 62,
+      initialAspect,
+      0.1,
+      120,
+    );
     if (activeWall === 'left') {
       walkCamera.position.set(-1.2, 1.75, 0.2);
     } else if (activeWall === 'right') {
@@ -342,6 +350,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
+    renderer.domElement.style.touchAction = 'none';
     container.appendChild(renderer.domElement);
 
     scene.add(new THREE.AmbientLight(0xfff6e5, 0.98));
@@ -888,6 +897,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     let pitch = activeWall === 'center' ? -0.34 : 0;
     let isDraggingLook = false;
     let pointerDownPos = { x: 0, y: 0 };
+    let lastPointerPos = { x: 0, y: 0 };
     let movedDuringDrag = false;
     const keys = new Set<string>();
 
@@ -918,6 +928,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       isDraggingLook = true;
       movedDuringDrag = false;
       pointerDownPos = { x: e.clientX, y: e.clientY };
+      lastPointerPos = { x: e.clientX, y: e.clientY };
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -928,11 +939,14 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       pointerNdc.y = -(localY / rect.height) * 2 + 1;
 
       if (isDraggingLook) {
-        const dx = e.clientX - pointerDownPos.x;
-        const dy = e.clientY - pointerDownPos.y;
-        if (Math.abs(dx) > 4 || Math.abs(dy) > 4) movedDuringDrag = true;
-        yaw += e.movementX * 0.0042;
-        pitch = Math.max(-0.55, Math.min(0.8, pitch - e.movementY * 0.0035));
+        const totalDx = e.clientX - pointerDownPos.x;
+        const totalDy = e.clientY - pointerDownPos.y;
+        const stepX = e.clientX - lastPointerPos.x;
+        const stepY = e.clientY - lastPointerPos.y;
+        lastPointerPos = { x: e.clientX, y: e.clientY };
+        if (Math.abs(totalDx) > 4 || Math.abs(totalDy) > 4) movedDuringDrag = true;
+        yaw += stepX * 0.0046;
+        pitch = Math.max(-0.6, Math.min(0.85, pitch - stepY * 0.0038));
         cameraGoalRef.current = null;
       }
 
@@ -1056,15 +1070,18 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
           g.onArrive?.();
         }
       } else {
-        const speed = (keys.has('shift') ? 6.2 : 3.6) * dt;
-        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-        const move = new THREE.Vector3();
+          const speed = (keys.has('shift') ? 6.2 : 3.6) * dt;
+          const vKeys = virtualKeysRef.current;
+          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+          const move = new THREE.Vector3();
 
-        if (keys.has('w') || keys.has('arrowup')) move.add(forward);
-        if (keys.has('s') || keys.has('arrowdown')) move.sub(forward);
-        if (keys.has('d') || keys.has('arrowright')) move.add(right);
-        if (keys.has('a') || keys.has('arrowleft')) move.sub(right);
+          if (keys.has('w') || keys.has('arrowup') || vKeys.has('w')) move.add(forward);
+          if (keys.has('s') || keys.has('arrowdown') || vKeys.has('s')) move.sub(forward);
+          if (keys.has('d') || keys.has('arrowright') || vKeys.has('d')) move.add(right);
+          if (keys.has('a') || keys.has('arrowleft') || vKeys.has('a')) move.sub(right);
+          if (vKeys.has('look-up')) pitch = Math.min(0.85, pitch + 1.2 * dt);
+          if (vKeys.has('look-down')) pitch = Math.max(-0.6, pitch - 1.2 * dt);
 
         if (move.lengthSq() > 0) {
           move.normalize().multiplyScalar(speed);
@@ -1113,15 +1130,23 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       if (!container) return;
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || 560;
-      walkCamera.aspect = w / h;
+      const nextAspect = w / Math.max(1, h);
+      walkCamera.fov = nextAspect < 0.9 ? 74 : 62;
+      walkCamera.aspect = nextAspect;
       walkCamera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(onResize) : null;
+    resizeObserver?.observe(container);
 
     return () => {
       window.cancelAnimationFrame(animId);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      resizeObserver?.disconnect();
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
@@ -1249,8 +1274,14 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
       {/* Three.js WebGL 3D Viewport */}
       <div className="relative mx-auto max-w-7xl px-4 pb-5 sm:px-6">
-        <div className="ink-card relative h-[520px] sm:h-[580px] w-full overflow-hidden rounded-3xl">
-          <div ref={mountRef} className="h-full w-full cursor-grab active:cursor-grabbing" />
+        <div className="ink-card relative h-[min(64dvh,480px)] w-full overflow-hidden rounded-3xl sm:h-[580px] max-sm:landscape:h-[78dvh]">
+          <div ref={mountRef} className="h-full w-full touch-none select-none cursor-grab active:cursor-grabbing" />
+
+          {/* Touch Move D-Pad + Vertical Look Controls for Mobile Portrait & Landscape */}
+          <MobileMovePad
+            virtualKeysRef={virtualKeysRef}
+            className="absolute bottom-20 left-3 z-20 sm:bottom-16"
+          />
 
           {/* Brief Door-Open Entry Animation Banner (fades out automatically after 3.2s) */}
           {showDoorWelcome && (
