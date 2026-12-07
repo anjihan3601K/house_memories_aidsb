@@ -1,0 +1,126 @@
+import type { SpecialGuest } from '@/types';
+
+/**
+ * Special Guests Room entries (23B91A5473 to 23B91A5489).
+ */
+export const SPECIAL_GUESTS: SpecialGuest[] = [
+  {
+    id: '23B91A5473',
+    name: 'Javvadi Satya Siva Durga Pavan',
+    designation: '23B91A5473',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5473.jpg',
+  },
+  {
+    id: '23B91A5474',
+    name: 'Jayavarapu Likhitha Swapna',
+    designation: '23B91A5474',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: 'https://res.cloudinary.com/df7rzjykh/image/upload/v1796550341/23B915474_aku3d2.jpg',
+  },
+  {
+    id: '23B91A5475',
+    name: 'Jonnalagadda Jai Sree Renuka',
+    designation: '23B91A5475',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: 'https://res.cloudinary.com/df7rzjykh/image/upload/v1796550348/23B91A5475.jpg_yulk0x.jpg',
+  },
+  {
+    id: '23B91A5476',
+    name: 'Joudula Rishitha Raj',
+    designation: '23B91A5476',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5476.jpg',
+  },
+  {
+    id: '23B91A5477',
+    name: 'Kadime Dileep',
+    designation: '23B91A5477',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5477.jpg',
+  },
+  {
+    id: '23B91A5478',
+    name: 'Kalapala Jessi',
+    designation: '23B91A5478',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5478.jpg',
+  },
+  {
+    id: '23B91A5479',
+    name: 'Kaligotla H V S Karthikeya',
+    designation: '23B91A5479',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5479.svg',
+  },
+  {
+    id: '23B91A5480',
+    name: 'Kalluri Dwigun Phanindra',
+    designation: '23B91A5480',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5480.svg',
+  },
+  {
+    id: '23B91A5481',
+    name: 'Kambham Varshitha',
+    designation: '23B91A5481',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: 'https://res.cloudinary.com/df7rzjykh/image/upload/v1796550345/23B91A5481_vxmehx.png',
+  },
+  {
+    id: '23B91A5482',
+    name: 'Kanamarlapudi V Siva Naga Sai Anjani Kumar',
+    designation: '23B91A5482',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5482.jpg',
+  },
+  {
+    id: '23B91A5483',
+    name: 'Kanduri Sai Krishna Teja',
+    designation: '23B91A5483',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5483.jpg',
+  },
+  {
+    id: '23B91A5484',
+    name: 'Kavuru Kesava Kumar',
+    designation: '23B91A5484',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: 'https://res.cloudinary.com/df7rzjykh/image/upload/v1796637120/23B91A5484.jpg_azkv59.jpg',
+  },
+  {
+    id: '23B91A5485',
+    name: 'Kedarisetty Chandini',
+    designation: '23B91A5485',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: 'https://res.cloudinary.com/df7rzjykh/image/upload/v1796550347/23B91A5485_ivxkhf.jpg',
+  },
+  {
+    id: '23B91A5486',
+    name: 'Kodamanchili Bhanu Jahnavi',
+    designation: '23B91A5486',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5486.jpg',
+  },
+  {
+    id: '23B91A5487',
+    name: 'Kodi Prabhu Kumar',
+    designation: '23B91A5487',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5487.jpg',
+  },
+  {
+    id: '23B91A5488',
+    name: 'Kollati Bhaskara Sri Karthikeya',
+    designation: '23B91A5488',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: '/photos/members/full/23B91A5488.svg',
+  },
+  {
+    id: '23B91A5489',
+    name: 'Kommi Dhanush Kumar',
+    designation: '23B91A5489',
+    description: 'Classmate · SRKR 2027 AIDS - B',
+    photo: 'https://res.cloudinary.com/df7rzjykh/image/upload/v1796637130/23B91A5489_dmhhru.png',
+  },
+];

@@ -1,0 +1,432 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-hand: "Caveat", cursive;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #0e0e2c;
+  --color-ink-soft: #4b4b63;
+  --color-paper: #ffffff;
+  --color-cream: #fff8ec;
+  --color-canvas: #F5F4F0;
+  --color-mint: #3ed48c;
+  --color-mint-soft: #cff5e2;
+  --color-sun: #ffd93b;
+  --color-sun-soft: #fff3b0;
+  --color-bubblegum: #ff86b8;
+  --color-bubblegum-soft: #ffd3e6;
+  --color-sky: #8fb8ff;
+  --color-sky-soft: #dce8ff;
+  --color-coral: #ff8a3d;
+  --color-flame: #ff8a3d;
+  --color-blob: #4f6bff;
+  --color-blob-deep: #3347d6;
+  --color-mist: #f1f3f9;
+  --color-line: #e6e8f0;
+  --color-milk: #f5f4f0;
+  --color-wood: #85522d;
+  --color-wood-dark: #4f2d16;
+}
+
+:root {
+  --ink: #0e0e2c;
+  --ink-soft: #4b4b63;
+  --paper: #ffffff;
+  --mist: #f1f3f9;
+  --line: #e6e8f0;
+  --cream: #fff8ec;
+  --milk: #f5f4f0;
+  --mint: #3ed48c;
+  --mint-soft: #cff5e2;
+  --sun: #ffd93b;
+  --sun-soft: #fff3b0;
+  --bubblegum: #ff86b8;
+  --bubblegum-soft: #ffd3e6;
+  --sky: #8fb8ff;
+  --sky-soft: #dce8ff;
+  --blob: #4f6bff;
+  --blob-deep: #3347d6;
+  --flame: #ff8a3d;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F5F4F0;
+    color: #0e0e2c;
+    scroll-behavior: auto;
+    overflow-x: hidden;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    min-height: 100vh;
+    min-height: 100dvh;
+    overflow-x: hidden;
+    background-color: #F5F4F0;
+    color: #0e0e2c;
+    overscroll-behavior-y: contain;
+  }
+
+  /* Prevent iOS Safari automatic zoom when tapping form inputs */
+  @media (pointer: coarse) {
+    input:not([type="range"]),
+    textarea,
+    select {
+      font-size: 16px;
+    }
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+  }
+
+  :focus-visible {
+    outline: 2.5px solid #0e0e2c;
+    outline-offset: 3px;
+    border-radius: 8px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-hand {
+  font-family: var(--font-hand);
+}
+
+.content-auto {
+  content-visibility: auto;
+  contain-intrinsic-size: 320px;
+}
+
+/* Tactile Paper-and-Ink Neo-Brutalist Surfaces (wallofmemories.page aesthetic) */
+.ink-card {
+  background-color: #ffffff;
+  color: #0e0e2c;
+  border: 2.5px solid #0e0e2c;
+  box-shadow: 0 5px 0 0 #0e0e2c;
+}
+
+.ink-card-cream {
+  background-color: #fff8ec;
+  color: #0e0e2c;
+  border: 2.5px solid #0e0e2c;
+  box-shadow: 0 5px 0 0 #0e0e2c;
+}
+
+.ink-pill {
+  border: 2.5px solid #0e0e2c;
+  box-shadow: 0 4px 0 0 #0e0e2c;
+  transition: transform 140ms ease, box-shadow 140ms ease, background-color 140ms ease;
+}
+
+.ink-pill:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 0 0 #0e0e2c;
+}
+
+.ink-pill:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 0 #0e0e2c;
+}
+
+/* Warm Wooden Plaque & Photo Frame with Crisp Ink Outline */
+.wood-plaque {
+  background:
+    repeating-linear-gradient(
+      92deg,
+      rgba(255, 217, 59, 0.06) 0px,
+      rgba(255, 217, 59, 0.06) 2px,
+      transparent 2px,
+      transparent 16px
+    ),
+    linear-gradient(165deg, #c98a52 0%, #9b6030 52%, #74421d 100%);
+  color: #fff8ec;
+  border: 2.5px solid #0e0e2c;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 245, 214, 0.38),
+    0 6px 0 0 #0e0e2c;
+}
+
+.wood-frame {
+  background: #ffffff;
+  color: #0e0e2c;
+  border: 2.5px solid #0e0e2c;
+  box-shadow: 0 6px 0 0 #0e0e2c;
+}
+
+/* Scrapbook Dot-Grid Paper Canvas */
+.hall-wall {
+  background-color: #fff8ec;
+  background-image:
+    radial-gradient(rgba(14, 14, 44, 0.08) 1.2px, transparent 1.2px),
+    radial-gradient(circle at 18% 12%, rgba(255, 217, 59, 0.25), transparent 42%),
+    radial-gradient(circle at 86% 18%, rgba(255, 134, 184, 0.22), transparent 42%),
+    radial-gradient(circle at 50% 85%, rgba(62, 212, 140, 0.18), transparent 50%);
+  background-size: 24px 24px, 100% 100%, 100% 100%, 100% 100%;
+}
+
+.wooden-floor {
+  background:
+    repeating-linear-gradient(
+      90deg,
+      rgba(14, 14, 44, 0.14) 0px,
+      rgba(14, 14, 44, 0.14) 2px,
+      transparent 2px,
+      transparent 96px
+    ),
+    linear-gradient(180deg, #e5ba89 0%, #cf985e 50%, #b47c43 100%);
+}
+
+/* Hide native cursor on desktop when custom ink arrow cursor is active */
+@media (pointer: fine) {
+  body.has-custom-cursor,
+  body.has-custom-cursor a,
+  body.has-custom-cursor button {
+    cursor: none !important;
+  }
+}
+
+/* Exterior Dusk & Ambient Keyframes (GPU-only) */
+@keyframes twinkle {
+  0%, 100% { opacity: 0.28; transform: scale(0.85); }
+  50% { opacity: 0.95; transform: scale(1.15); }
+}
+
+@keyframes cloudDriftSlow {
+  0% { transform: translate3d(-4%, 0, 0); }
+  50% { transform: translate3d(4%, 0, 0); }
+  100% { transform: translate3d(-4%, 0, 0); }
+}
+
+@keyframes cloudDriftMid {
+  0% { transform: translate3d(5%, 0, 0); }
+  50% { transform: translate3d(-5%, 0, 0); }
+  100% { transform: translate3d(5%, 0, 0); }
+}
+
+@keyframes treeSway {
+  0%, 100% { transform: rotate(-1.6deg); }
+  50% { transform: rotate(1.8deg); }
+}
+
+@keyframes fireflyFloat {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(0.9); opacity: 0.25; }
+  35% { transform: translate3d(10px, -14px, 0) scale(1.15); opacity: 0.95; }
+  70% { transform: translate3d(-8px, -22px, 0) scale(0.95); opacity: 0.55; }
+}
+
+@keyframes lampFlicker {
+  0%, 100% { opacity: 0.88; transform: scale(1); }
+  25% { opacity: 1; transform: scale(1.04); }
+  48% { opacity: 0.82; transform: scale(0.97); }
+  75% { opacity: 0.96; transform: scale(1.02); }
+}
+
+@keyframes smokeRise {
+  0% { transform: translate3d(0, 0, 0) scale(0.7); opacity: 0; }
+  20% { opacity: 0.45; }
+  80% { opacity: 0.18; }
+  100% { transform: translate3d(14px, -58px, 0) scale(1.7); opacity: 0; }
+}
+
+@keyframes plaqueGentleSway {
+  0%, 100% { transform: rotate(-0.8deg); }
+  50% { transform: rotate(0.8deg); }
+}
+
+@keyframes drawHousePath {
+  from { stroke-dashoffset: var(--path-length, 1600); }
+  to { stroke-dashoffset: 0; }
+}
+
+.anim-twinkle {
+  animation: twinkle var(--twinkle-duration, 4s) ease-in-out infinite;
+  animation-delay: var(--twinkle-delay, 0s);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.anim-cloud-slow { animation: cloudDriftSlow 32s ease-in-out infinite; }
+.anim-cloud-mid { animation: cloudDriftMid 24s ease-in-out infinite; }
+.anim-tree-sway {
+  animation: treeSway var(--sway-duration, 6.5s) ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: bottom center;
+}
+.anim-firefly {
+  animation: fireflyFloat var(--ff-duration, 6s) ease-in-out infinite;
+  animation-delay: var(--ff-delay, 0s);
+}
+.anim-lamp {
+  animation: lampFlicker 3.6s ease-in-out infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.anim-smoke {
+  animation: smokeRise 5.2s ease-out infinite;
+  animation-delay: var(--smoke-delay, 0s);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.anim-plaque-sway {
+  animation: plaqueGentleSway 5.5s ease-in-out infinite;
+  transform-origin: top center;
+}
+.anim-draw-path {
+  stroke-dasharray: var(--path-length, 1600);
+  stroke-dashoffset: var(--path-length, 1600);
+  animation: drawHousePath 1.2s cubic-bezier(0.37, 0, 0.25, 1) forwards;
+}
+
+html[data-tab-hidden="true"] *,
+html[data-tab-hidden="true"] *::before,
+html[data-tab-hidden="true"] *::after {
+  animation-play-state: paused !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-twinkle,
+  .anim-cloud-slow,
+  .anim-cloud-mid,
+  .anim-tree-sway,
+  .anim-firefly,
+  .anim-lamp,
+  .anim-smoke,
+  .anim-plaque-sway {
+    animation: none !important;
+  }
+  .anim-draw-path {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
+
+::-webkit-scrollbar { width: 9px; height: 9px; }
+::-webkit-scrollbar-track { background: #F5F4F0; }
+::-webkit-scrollbar-thumb {
+  background: #0e0e2c;
+  border-radius: 9999px;
+  border: 2px solid #F5F4F0;
+}
+
+/* wallofmemories.page Music Dock, Mascot, Seek Slider & Reveal Animations */
+@keyframes womNoteRise {
+  0% { opacity: 0; transform: translate(0, 0) scale(0.4) rotate(0deg); }
+  12% { opacity: 1; }
+  70% { opacity: 0.9; }
+  100% { opacity: 0; transform: translate(var(--dx, 0px), var(--dy, -180px)) scale(1.05) rotate(var(--rot, 15deg)); }
+}
+
+@keyframes womNoteSway {
+  0%, 100% { transform: translateX(-9px); }
+  50% { transform: translateX(9px); }
+}
+
+@keyframes womEq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes womSpin {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes womRingPulse {
+  0% { opacity: 0.55; transform: scale(1); }
+  100% { opacity: 0; transform: scale(1.45); }
+}
+
+@keyframes womMascotTassel {
+  0%, 100% { transform: rotate(5deg); }
+  50% { transform: rotate(-6deg); }
+}
+
+@keyframes womMascotBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.025, 0.98); }
+}
+
+@keyframes womMascotBlink {
+  0%, 93%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.08); }
+}
+
+@keyframes womMascotEar {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(-6deg); }
+}
+
+.anim-note {
+  animation: womNoteRise var(--dur, 2.5s) cubic-bezier(0.3, 0.1, 0.4, 1) forwards;
+}
+.anim-sway {
+  animation: womNoteSway var(--sway, 1.2s) ease-in-out infinite;
+}
+.anim-eq {
+  transform-origin: bottom;
+  animation: 0.9s ease-in-out infinite womEq;
+}
+.anim-spin {
+  animation: 7s linear infinite womSpin;
+}
+.anim-ring {
+  animation: 1.6s ease-out infinite womRingPulse;
+}
+.m-tassel {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  animation: 3.4s ease-in-out infinite womMascotTassel;
+}
+.m-breathe {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: 4.2s ease-in-out infinite womMascotBreathe;
+}
+.m-blink {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation: 4.6s ease-in-out infinite womMascotBlink;
+}
+.m-ear {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: 5.6s ease-in-out infinite womMascotEar;
+}
+
+.wom-seek {
+  appearance: none;
+  border: 2.5px solid var(--ink);
+  background: linear-gradient(to right, var(--bubblegum) var(--p, 0%), var(--paper) var(--p, 0%));
+  cursor: pointer;
+  border-radius: 999px;
+  outline: none;
+  width: 100%;
+  height: 12px;
+}
+.wom-seek::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  width: 22px;
+  height: 22px;
+  box-shadow: 0 3px 0 0 var(--ink);
+  border-radius: 999px;
+}
+.wom-seek::-moz-range-thumb {
+  background: var(--paper);
+  border: 2.5px solid var(--ink);
+  width: 18px;
+  height: 18px;
+  box-shadow: 0 3px 0 0 var(--ink);
+  border-radius: 999px;
+}
+
+.wom-dot-bg {
+  background-color: #F5F4F0;
+  background-image: radial-gradient(circle, rgba(14, 14, 44, 0.11) 1.5px, transparent 1.6px);
+  background-size: 44px 44px;
+}

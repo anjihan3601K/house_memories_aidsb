@@ -1,0 +1,58 @@
+import type { RoomDefinition } from '@/types';
+
+export const FIRST_FLOOR_ROOMS: RoomDefinition[] = [
+  {
+    slug: 'trips',
+    title: 'Trips',
+    subtitle: 'Travel Lounge',
+    accent: '#4cc9f0',
+    glow: 'rgba(76, 201, 240, 0.35)',
+    route: '/room/trips',
+    description: 'Postcards, train journeys, bus playlists, and snapshots from every trip.',
+  },
+  {
+    slug: 'exams',
+    title: 'Exams',
+    subtitle: 'Study Room',
+    accent: '#ffd23f',
+    glow: 'rgba(255, 210, 63, 0.35)',
+    route: '/room/exams',
+    description: 'Midnight coffee, last-night notes, lab viva tales, and Toppers Hall of Fame.',
+  },
+  {
+    slug: 'signature-day',
+    title: 'Signature Day',
+    subtitle: 'Signature Wall',
+    accent: '#ff7b9c',
+    glow: 'rgba(255, 123, 156, 0.35)',
+    route: '/room/signature-day',
+    description: 'Signed shirts, heartfelt scribbles, and an interactive canvas to leave your mark.',
+  },
+  {
+    slug: 'special-guests',
+    title: 'Special Guests',
+    subtitle: 'Red Carpet Stage',
+    accent: '#f08a4b',
+    glow: 'rgba(240, 138, 75, 0.35)',
+    route: '/room/special-guests',
+    description: 'Mentors, speakers, and cherished visitors who inspired our four years.',
+  },
+  {
+    slug: 'heroes',
+    title: 'Heroes',
+    subtitle: 'Trophy Room',
+    accent: '#6ec4a7',
+    glow: 'rgba(110, 196, 167, 0.35)',
+    route: '/room/heroes',
+    description: 'Academic toppers, quiet helpers, sports stars, cultural icons, and builders.',
+  },
+  {
+    slug: 'terrace',
+    title: 'The Terrace',
+    subtitle: 'Open-Air Night Sky',
+    accent: '#b892ff',
+    glow: 'rgba(184, 146, 255, 0.35)',
+    route: '/room/terrace',
+    description: 'String lights, farewell countdown, sticky-note guestbook, and random memories.',
+  },
+];
