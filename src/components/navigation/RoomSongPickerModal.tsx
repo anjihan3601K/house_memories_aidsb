@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Disc3, Music, Play, VolumeX, X } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
@@ -35,26 +34,10 @@ export function RoomSongPickerModal() {
     dismissSongPrompt,
   } = useAudio();
 
-  const [visible, setVisible] = useState(false);
-
   const isInsideHouse = pathname !== '/';
+  const visible = isInsideHouse && !isRoomLocked && !hasSelectedSong && !songPromptDismissed;
 
-  useEffect(() => {
-    if (!isInsideHouse || isRoomLocked || hasSelectedSong || songPromptDismissed) {
-      setVisible(false);
-      return;
-    }
-
-    // Wait briefly after unlocking / entering room so transition feels smooth
-    const delayMs = pathname === '/store' ? 500 : 380;
-    const timer = window.setTimeout(() => {
-      setVisible(true);
-    }, delayMs);
-
-    return () => window.clearTimeout(timer);
-  }, [hasSelectedSong, isInsideHouse, isRoomLocked, pathname, songPromptDismissed]);
-
-  if (!visible || !isInsideHouse) return null;
+  if (!visible) return null;
 
   const roomTitle = getRoomTitle(pathname);
 
@@ -64,16 +47,17 @@ export function RoomSongPickerModal() {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e0e2c]/55 p-4 backdrop-blur-sm"
+        transition={{ duration: 0.1 }}
+        className="fixed inset-0 z-50 flex items-center justify-center bg-[#0e0e2c]/55 p-4"
       >
         <motion.div
           role="dialog"
           aria-modal="true"
           aria-labelledby="room-song-picker-title"
-          initial={{ opacity: 0, scale: 0.92, y: 18 }}
+          initial={{ opacity: 0, scale: 0.96, y: 8 }}
           animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.92, y: 18 }}
-          transition={{ duration: 0.25 }}
+          exit={{ opacity: 0, scale: 0.96, y: 8 }}
+          transition={{ duration: 0.12 }}
           className="relative w-full max-w-md overflow-hidden rounded-[28px] border-[2.5px] border-[#0e0e2c] bg-white shadow-[0_8px_0_0_#0e0e2c,0_24px_50px_rgba(14,14,44,0.3)]"
         >
           {/* Bubblegum Pink Header */}

@@ -7,9 +7,7 @@ import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { ScrapbookSticker } from '@/components/common/ScrapbookStickers';
-import { AddPhotoBox } from '@/components/common/AddPhotoBox';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
-import { getStoredRoomPhotos, type StoredRoomPhoto } from '@/lib/storage';
 import { useAudio } from '@/hooks/useAudio';
 
 const SECTIONS: {
@@ -28,9 +26,6 @@ export default function ExamsRoom() {
   const { setRoomAudio } = useAudio();
   const [activeCategory, setActiveCategory] = useState<'ALL' | ExamSectionCategory>('ALL');
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-  const [addedPhotos, setAddedPhotos] = useState<StoredRoomPhoto[]>(() =>
-    getStoredRoomPhotos('exams'),
-  );
 
   useEffect(() => {
     setRoomAudio('exams');
@@ -44,23 +39,15 @@ export default function ExamsRoom() {
   const photosOnly = useMemo(() => filtered.filter((m) => Boolean(m.photo?.full)), [filtered]);
 
   const lightboxItems: LightboxItem[] = useMemo(
-    () => [
-      ...photosOnly.map((m) => ({
+    () =>
+      photosOnly.map((m) => ({
         id: m.id,
         src: m.photo!.full,
         title: m.title,
         caption: m.story,
         meta: [m.subject, m.semester].filter(Boolean).join(' · '),
       })),
-      ...addedPhotos.map((p) => ({
-        id: p.id,
-        src: p.src,
-        title: p.title,
-        caption: p.caption,
-        meta: p.category || 'Exams',
-      })),
-    ],
-    [photosOnly, addedPhotos],
+    [photosOnly],
   );
 
   return (
@@ -164,20 +151,7 @@ export default function ExamsRoom() {
           }}
         />
 
-        <AddPhotoBox
-          roomKey="exams"
-          roomLabel="Exams"
-          accentColor="#ffd93b"
-          categories={SECTIONS.map((s) => ({ value: s.title, label: s.title }))}
-          uploadedPhotos={addedPhotos}
-          onPhotosChange={setAddedPhotos}
-          onOpenLightbox={(id) => {
-            const idx = lightboxItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
-
-        {EXAM_MEMORIES.length === 0 && addedPhotos.length === 0 ? (
+        {EXAM_MEMORIES.length === 0 ? (
           <EmptyState
             icon={<BookOpen className="h-6 w-6" />}
             title="No exam memories added yet"

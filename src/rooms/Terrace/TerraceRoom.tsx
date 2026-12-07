@@ -11,11 +11,10 @@ import { EXAM_MEMORIES } from '@/data/exams';
 import { HEROES } from '@/data/heroes';
 import { SPECIAL_GUESTS } from '@/data/guests';
 import type { GuestbookEntry } from '@/types';
-import { addStoredGuestbookEntry, getStoredGuestbook, getStoredRoomPhotos, type StoredRoomPhoto } from '@/lib/storage';
+import { addStoredGuestbookEntry, getStoredGuestbook } from '@/lib/storage';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScrapbookSticker } from '@/components/common/ScrapbookStickers';
-import { AddPhotoBox } from '@/components/common/AddPhotoBox';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { useAudio } from '@/hooks/useAudio';
@@ -72,22 +71,9 @@ export default function TerraceRoom() {
   );
   const [randomMemory, setRandomMemory] = useState<RandomMemoryItem | null>(null);
   const [noMemoryAlert, setNoMemoryAlert] = useState(false);
-  const [addedPhotos, setAddedPhotos] = useState<StoredRoomPhoto[]>(() =>
-    getStoredRoomPhotos('terrace'),
-  );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const terraceLightboxItems: LightboxItem[] = useMemo(
-    () =>
-      addedPhotos.map((p) => ({
-        id: p.id,
-        src: p.src,
-        title: p.title,
-        caption: p.caption,
-        meta: 'The Terrace',
-      })),
-    [addedPhotos],
-  );
+  const terraceLightboxItems: LightboxItem[] = useMemo(() => [], []);
 
   useEffect(() => {
     setRoomAudio('terrace');
@@ -388,20 +374,6 @@ export default function TerraceRoom() {
             </div>
           </motion.div>
         )}
-
-        <div className="ink-card rounded-3xl bg-white/95 p-5">
-          <AddPhotoBox
-            roomKey="terrace"
-            roomLabel="The Terrace"
-            accentColor="#b892ff"
-            uploadedPhotos={addedPhotos}
-            onPhotosChange={setAddedPhotos}
-            onOpenLightbox={(id) => {
-              const idx = terraceLightboxItems.findIndex((x) => x.id === id);
-              if (idx >= 0) setLightboxIndex(idx);
-            }}
-          />
-        </div>
 
         <section className="ink-card rounded-3xl bg-white p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">

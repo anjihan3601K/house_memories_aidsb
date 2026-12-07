@@ -7,9 +7,7 @@ import { addStoredSignature, getStoredSignatures } from '@/lib/storage';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { EmptyState } from '@/components/common/EmptyState';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
-import { AddPhotoBox } from '@/components/common/AddPhotoBox';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
-import { getStoredRoomPhotos, type StoredRoomPhoto } from '@/lib/storage';
 import { useAudio } from '@/hooks/useAudio';
 import { useMascot } from '@/hooks/useMascot';
 
@@ -26,9 +24,6 @@ export default function SignatureDayRoom() {
   const [signerName, setSignerName] = useState('');
   const [signerNote, setSignerNote] = useState('');
   const [drawnSignatures, setDrawnSignatures] = useState<SignatureEntry[]>(() => getStoredSignatures());
-  const [addedPhotos, setAddedPhotos] = useState<StoredRoomPhoto[]>(() =>
-    getStoredRoomPhotos('signature-day'),
-  );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -126,15 +121,8 @@ export default function SignatureDayRoom() {
           caption: s.note,
           meta: 'Wall Signature',
         })),
-      ...addedPhotos.map((p) => ({
-        id: p.id,
-        src: p.src,
-        title: p.title,
-        caption: p.caption,
-        meta: 'Signature Day',
-      })),
     ],
-    [addedPhotos, drawnSignatures],
+    [drawnSignatures],
   );
 
   return (
@@ -273,18 +261,6 @@ export default function SignatureDayRoom() {
             </div>
           </form>
         </section>
-
-        <AddPhotoBox
-          roomKey="signature-day"
-          roomLabel="Signature Day"
-          accentColor="#ff86b8"
-          uploadedPhotos={addedPhotos}
-          onPhotosChange={setAddedPhotos}
-          onOpenLightbox={(id) => {
-            const idx = photoItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
 
         <section className="space-y-4">
           <h2 className="font-display text-2xl font-extrabold text-[#0e0e2c]">

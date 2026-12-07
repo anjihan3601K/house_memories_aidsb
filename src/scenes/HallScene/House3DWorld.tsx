@@ -1,18 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import * as THREE from 'three';
-import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import {
   Archive,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
-  Compass,
   DoorOpen,
   Eye,
-  Layers,
-  Map as MapIcon,
 } from 'lucide-react';
 import { MEMBERS } from '@/data/members';
 import { GROUP_PHOTOS } from '@/data/groupPhotos';
@@ -26,7 +22,6 @@ import { usePrefetch } from '@/hooks/usePrefetch';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 export type HallWallView = 'left' | 'center' | 'right' | 'floor';
-export type ViewMode = 'walk' | 'orbit' | 'plan';
 
 interface House3DWorldProps {
   activeWall: HallWallView;
@@ -210,8 +205,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const isFloorMode = activeWall === 'floor';
 
   const mountRef = useRef<HTMLDivElement>(null);
-  const [viewMode, setViewMode] = useState<ViewMode>('walk');
-  const [showCeiling, setShowCeiling] = useState(true);
   const [inspected, setInspected] = useState<InteractiveTargetInfo | null>(null);
   const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [playerMini, setPlayerMini] = useState({ x: 0, z: 3.5, yaw: 0, floor: 0 });
@@ -229,8 +222,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     return () => window.clearTimeout(timer);
   }, [activeWall]);
 
-  const viewModeRef = useRef<ViewMode>(viewMode);
-  const showCeilingRef = useRef<boolean>(showCeiling);
   const isFloorModeRef = useRef<boolean>(isFloorMode);
   const cameraGoalRef = useRef<{
     pos: THREE.Vector3;
@@ -242,18 +233,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
   useEffect(() => {
     isFloorModeRef.current = isFloorMode;
-    if (isFloorMode) {
-      setViewMode('walk');
-    }
   }, [isFloorMode]);
-
-  useEffect(() => {
-    viewModeRef.current = viewMode;
-  }, [viewMode]);
-
-  useEffect(() => {
-    showCeilingRef.current = showCeiling;
-  }, [showCeiling]);
 
   useEffect(() => {
     setRoomAudio(isFloorMode ? 'floor' : 'hall');
@@ -272,7 +252,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   );
 
   useEffect(() => {
-    if (viewModeRef.current !== 'walk') return;
     if (activeWall === 'left') {
       cameraGoalRef.current = {
         pos: new THREE.Vector3(-1.2, 1.75, 0.2),
@@ -307,7 +286,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
   const triggerClimbStairs = () => {
     playSfx('footsteps');
-    setViewMode('walk');
     cameraGoalRef.current = {
       pos: new THREE.Vector3(0, 5.35, -9.2),
       yaw: 0,
@@ -322,7 +300,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const triggerEnterStore = () => {
     playSfx('footsteps');
     window.setTimeout(() => playSfx('doorOpen'), 250);
-    setViewMode('walk');
     cameraGoalRef.current = {
       pos: new THREE.Vector3(0, 1.7, -8.8),
       yaw: 0,
@@ -358,22 +335,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       walkCamera.position.set(0, 1.55, 5.6);
     }
 
-    const orbitCamera = new THREE.PerspectiveCamera(48, width / height, 0.1, 160);
-    orbitCamera.position.set(14, 15, 16);
-
-    const planSize = 14;
-    const aspect = width / height;
-    const planCamera = new THREE.OrthographicCamera(
-      -planSize * aspect,
-      planSize * aspect,
-      planSize,
-      -planSize,
-      0.1,
-      80,
-    );
-    planCamera.position.set(0, 32, -7);
-    planCamera.lookAt(0, 0, -7);
-
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
@@ -382,10 +343,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.06;
     container.appendChild(renderer.domElement);
-
-    const orbitControls = new OrbitControls(orbitCamera, renderer.domElement);
-    orbitControls.enableDamping = true;
-    orbitControls.target.set(0, 2.2, -6);
 
     scene.add(new THREE.AmbientLight(0xfff6e5, 0.98));
     const dirLight = new THREE.DirectionalLight(0xffe6b8, 1.05);
@@ -938,13 +895,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     const pointerNdc = new THREE.Vector2();
     let hoveredMesh: THREE.Object3D | null = null;
 
-    const getActiveCamera = () => {
-      if (!isFloorModeRef.current) {
-        if (viewModeRef.current === 'orbit') return orbitCamera;
-        if (viewModeRef.current === 'plan') return planCamera;
-      }
-      return walkCamera;
-    };
+    const getActiveCamera = () => walkCamera;
 
     const setHighlight = (obj: THREE.Object3D | null, active: boolean) => {
       if (!obj) return;
@@ -956,22 +907,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement | null)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') return;
-
-      const k = e.key.toLowerCase();
-      keys.add(k);
-
-      if (isFloorModeRef.current) return;
-
-      if (e.key === 'Tab') {
-        e.preventDefault();
-        setViewMode((prev) => (prev === 'walk' ? 'orbit' : 'walk'));
-      } else if (k === 'o') {
-        setViewMode('orbit');
-      } else if (k === 'p') {
-        setViewMode('plan');
-      } else if (k === 't') {
-        setShowCeiling((prev) => !prev);
-      }
+      keys.add(e.key.toLowerCase());
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
@@ -991,7 +927,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       pointerNdc.x = (localX / rect.width) * 2 - 1;
       pointerNdc.y = -(localY / rect.height) * 2 + 1;
 
-      if (isDraggingLook && (isFloorModeRef.current || viewModeRef.current === 'walk')) {
+      if (isDraggingLook) {
         const dx = e.clientX - pointerDownPos.x;
         const dy = e.clientY - pointerDownPos.y;
         if (Math.abs(dx) > 4 || Math.abs(dy) > 4) movedDuringDrag = true;
@@ -1096,10 +1032,8 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
       const dt = Math.min(0.05, clock.getDelta());
       const elapsed = clock.elapsedTime;
-      const effectiveMode = isFloorModeRef.current ? 'walk' : viewModeRef.current;
 
-      ceilingGroup.visible = effectiveMode === 'walk' ? true : showCeilingRef.current;
-      orbitControls.enabled = effectiveMode === 'orbit';
+      ceilingGroup.visible = true;
 
       // Subtle floating motion for overhead hanging memory frames
       if (!reducedMotion) {
@@ -1108,51 +1042,47 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         }
       }
 
-      if (effectiveMode === 'walk') {
-        if (cameraGoalRef.current?.active) {
-          const g = cameraGoalRef.current;
-          walkCamera.position.lerp(g.pos, reducedMotion ? 1 : 0.085);
-          let diffYaw = g.yaw - yaw;
-          while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
-          while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
-          yaw += diffYaw * (reducedMotion ? 1 : 0.1);
-          pitch += (g.pitch - pitch) * (reducedMotion ? 1 : 0.1);
+      if (cameraGoalRef.current?.active) {
+        const g = cameraGoalRef.current;
+        walkCamera.position.lerp(g.pos, reducedMotion ? 1 : 0.085);
+        let diffYaw = g.yaw - yaw;
+        while (diffYaw > Math.PI) diffYaw -= Math.PI * 2;
+        while (diffYaw < -Math.PI) diffYaw += Math.PI * 2;
+        yaw += diffYaw * (reducedMotion ? 1 : 0.1);
+        pitch += (g.pitch - pitch) * (reducedMotion ? 1 : 0.1);
 
-          if (walkCamera.position.distanceTo(g.pos) < 0.12 && Math.abs(diffYaw) < 0.05) {
-            g.active = false;
-            g.onArrive?.();
-          }
-        } else {
-          const speed = (keys.has('shift') ? 6.2 : 3.6) * dt;
-          const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
-          const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-          const move = new THREE.Vector3();
+        if (walkCamera.position.distanceTo(g.pos) < 0.12 && Math.abs(diffYaw) < 0.05) {
+          g.active = false;
+          g.onArrive?.();
+        }
+      } else {
+        const speed = (keys.has('shift') ? 6.2 : 3.6) * dt;
+        const forward = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+        const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+        const move = new THREE.Vector3();
 
-          if (keys.has('w') || keys.has('arrowup')) move.add(forward);
-          if (keys.has('s') || keys.has('arrowdown')) move.sub(forward);
-          if (keys.has('d') || keys.has('arrowright')) move.add(right);
-          if (keys.has('a') || keys.has('arrowleft')) move.sub(right);
+        if (keys.has('w') || keys.has('arrowup')) move.add(forward);
+        if (keys.has('s') || keys.has('arrowdown')) move.sub(forward);
+        if (keys.has('d') || keys.has('arrowright')) move.add(right);
+        if (keys.has('a') || keys.has('arrowleft')) move.sub(right);
 
-          if (move.lengthSq() > 0) {
-            move.normalize().multiplyScalar(speed);
-            walkCamera.position.add(move);
+        if (move.lengthSq() > 0) {
+          move.normalize().multiplyScalar(speed);
+          walkCamera.position.add(move);
 
-            if (walkCamera.position.y > 3.5) {
-              walkCamera.position.x = Math.max(-2.1, Math.min(2.1, walkCamera.position.x));
-              walkCamera.position.z = Math.max(-24.5, Math.min(-6.8, walkCamera.position.z));
-            } else {
-              walkCamera.position.x = Math.max(-6.2, Math.min(6.2, walkCamera.position.x));
-              walkCamera.position.z = Math.max(-7.6, Math.min(6.2, walkCamera.position.z));
-            }
+          if (walkCamera.position.y > 3.5) {
+            walkCamera.position.x = Math.max(-2.1, Math.min(2.1, walkCamera.position.x));
+            walkCamera.position.z = Math.max(-24.5, Math.min(-6.8, walkCamera.position.z));
+          } else {
+            walkCamera.position.x = Math.max(-6.2, Math.min(6.2, walkCamera.position.x));
+            walkCamera.position.z = Math.max(-7.6, Math.min(6.2, walkCamera.position.z));
           }
         }
-
-        walkCamera.rotation.order = 'YXZ';
-        walkCamera.rotation.y = yaw;
-        walkCamera.rotation.x = pitch;
-      } else if (effectiveMode === 'orbit') {
-        orbitControls.update();
       }
+
+      walkCamera.rotation.order = 'YXZ';
+      walkCamera.rotation.y = yaw;
+      walkCamera.rotation.x = pitch;
 
       animatedDoors.forEach((d) => {
         const onFirstFloor = walkCamera.position.y > 3.5;
@@ -1185,12 +1115,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       const h = container.clientHeight || 560;
       walkCamera.aspect = w / h;
       walkCamera.updateProjectionMatrix();
-      orbitCamera.aspect = w / h;
-      orbitCamera.updateProjectionMatrix();
-      const a = w / h;
-      planCamera.left = -planSize * a;
-      planCamera.right = planSize * a;
-      planCamera.updateProjectionMatrix();
       renderer.setSize(w, h);
     };
     window.addEventListener('resize', onResize);
@@ -1204,7 +1128,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       renderer.domElement.removeEventListener('pointermove', onPointerMove);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('pointerup', onPointerUp);
-      orbitControls.dispose();
       texturesToDispose.forEach((t) => t.dispose());
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
@@ -1215,7 +1138,6 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
   const handleTurn = (wall: HallWallView) => {
     playSfx('cameraMove');
-    setViewMode('walk');
     if (wall === 'left') {
       guide('Memories surround you on the left, right, top, and back!');
       navigate('/hall/people');
@@ -1269,50 +1191,10 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       ) : (
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0e0e2c] bg-[#ffd93b] px-3 py-1 text-xs font-extrabold text-[#0e0e2c]">
-              <Compass className="h-3.5 w-3.5" />
-              3D House ({viewMode === 'walk' ? 'Walk' : viewMode === 'orbit' ? 'Orbital' : 'Floor Plan'})
+            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0e0e2c] bg-[#3ed48c] px-3.5 py-1 text-xs font-extrabold text-[#0e0e2c]">
+              <Eye className="h-3.5 w-3.5" />
+              Walk
             </span>
-
-            <button
-              type="button"
-              onClick={() => setViewMode('walk')}
-              className={`ink-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-[#0e0e2c] ${
-                viewMode === 'walk' ? 'bg-[#3ed48c]' : 'bg-white'
-              }`}
-            >
-              <Eye className="h-3.5 w-3.5" /> Walk (Tab)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setViewMode('orbit')}
-              className={`ink-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-[#0e0e2c] ${
-                viewMode === 'orbit' ? 'bg-[#8fb8ff]' : 'bg-white'
-              }`}
-            >
-              <Layers className="h-3.5 w-3.5" /> Orbital (O)
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setViewMode('plan')}
-              className={`ink-pill inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-extrabold text-[#0e0e2c] ${
-                viewMode === 'plan' ? 'bg-[#ff86b8]' : 'bg-white'
-              }`}
-            >
-              <MapIcon className="h-3.5 w-3.5" /> Plan (P)
-            </button>
-
-            {viewMode !== 'walk' && (
-              <button
-                type="button"
-                onClick={() => setShowCeiling((v) => !v)}
-                className="ink-pill rounded-full bg-[#fff3b0] px-3 py-1 text-xs font-extrabold text-[#0e0e2c]"
-              >
-                {showCeiling ? 'Hide Roof (T)' : 'Show Roof (T)'}
-              </button>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">

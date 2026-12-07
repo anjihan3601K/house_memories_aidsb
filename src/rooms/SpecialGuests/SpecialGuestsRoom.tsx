@@ -5,17 +5,12 @@ import { ArrowLeft, Mic2, Sparkles } from 'lucide-react';
 import { SPECIAL_GUESTS } from '@/data/guests';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { EmptyState } from '@/components/common/EmptyState';
-import { AddPhotoBox } from '@/components/common/AddPhotoBox';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
-import { getStoredRoomPhotos, type StoredRoomPhoto } from '@/lib/storage';
 import { useAudio } from '@/hooks/useAudio';
 
 export default function SpecialGuestsRoom() {
   const { setRoomAudio } = useAudio();
-  const [addedPhotos, setAddedPhotos] = useState<StoredRoomPhoto[]>(() =>
-    getStoredRoomPhotos('special-guests'),
-  );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -23,23 +18,15 @@ export default function SpecialGuestsRoom() {
   }, [setRoomAudio]);
 
   const lightboxItems: LightboxItem[] = useMemo(
-    () => [
-      ...SPECIAL_GUESTS.filter((g) => Boolean(g.photo)).map((g) => ({
+    () =>
+      SPECIAL_GUESTS.filter((g) => Boolean(g.photo)).map((g) => ({
         id: g.id,
         src: g.photo!,
         title: g.name,
         caption: g.designation,
         meta: g.description,
       })),
-      ...addedPhotos.map((p) => ({
-        id: p.id,
-        src: p.src,
-        title: p.title,
-        caption: p.caption,
-        meta: 'Special Guests',
-      })),
-    ],
-    [addedPhotos],
+    [],
   );
 
   return (
@@ -95,23 +82,11 @@ export default function SpecialGuestsRoom() {
           }}
         />
 
-        <AddPhotoBox
-          roomKey="special-guests"
-          roomLabel="Special Guests"
-          accentColor="#ff8a3d"
-          uploadedPhotos={addedPhotos}
-          onPhotosChange={setAddedPhotos}
-          onOpenLightbox={(id) => {
-            const idx = lightboxItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
-
-        {SPECIAL_GUESTS.length === 0 && addedPhotos.length === 0 ? (
+        {SPECIAL_GUESTS.length === 0 ? (
           <EmptyState
             icon={<Mic2 className="h-6 w-6" />}
             title="No special guests added yet"
-            description="Add photographs, names, designations, and visit stories in /src/data/guests.ts or click Add Photo above."
+            description="Add photographs, names, designations, and visit stories in /src/data/guests.ts."
             hint="/src/data/guests.ts"
           />
         ) : SPECIAL_GUESTS.length === 0 ? null : (

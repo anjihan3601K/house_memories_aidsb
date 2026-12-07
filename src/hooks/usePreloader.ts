@@ -37,8 +37,8 @@ export function usePreloader(skipImmediately = false): UsePreloaderResult {
 
     let cancelled = false;
     const startTime = performance.now();
-    const MIN_MS = 1500;
-    const MAX_MS = 4000;
+    const MIN_MS = 200;
+    const MAX_MS = 1000;
 
     const assetsToLoad: Promise<void>[] = [];
 

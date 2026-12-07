@@ -171,15 +171,23 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
     setIsPlaying(true);
   }, [isMuted, playWarmNote, volume]);
 
-  // Lazily create and wire persistent HTMLAudioElement once
+  // Lazily create and wire persistent HTMLAudioElement once + pre-warm secondary tracks
   useEffect(() => {
     const audio = new Audio(HOUSE_SONGS[0].src);
-    audio.preload = 'metadata';
+    audio.preload = 'auto';
     audio.setAttribute('playsinline', 'true');
     audio.loop = HOUSE_SONGS.length === 1;
     audio.volume = volume;
     audio.muted = isMuted;
     audioElRef.current = audio;
+
+    // Warm secondary song streams in browser cache so switching tracks starts instantaneously
+    const warmers = HOUSE_SONGS.slice(1).map((song) => {
+      const pre = new Audio(song.src);
+      pre.preload = 'auto';
+      pre.muted = true;
+      return pre;
+    });
 
     const onPlay = () => {
       usingSynthFallbackRef.current = false;
@@ -236,6 +244,9 @@ export function AudioProvider({ children }: { children: React.ReactNode }) {
 
     return () => {
       audio.pause();
+      warmers.forEach((pre) => {
+        pre.src = '';
+      });
       audio.removeEventListener('play', onPlay);
       audio.removeEventListener('playing', onPlaying);
       audio.removeEventListener('pause', onPause);

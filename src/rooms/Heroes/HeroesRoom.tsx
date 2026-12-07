@@ -7,10 +7,8 @@ import type { HeroCategory } from '@/types';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScrapbookSticker } from '@/components/common/ScrapbookStickers';
-import { AddPhotoBox } from '@/components/common/AddPhotoBox';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
-import { getStoredRoomPhotos, type StoredRoomPhoto } from '@/lib/storage';
 import { useAudio } from '@/hooks/useAudio';
 
 const HERO_CATEGORIES: { id: HeroCategory; label: string }[] = [
@@ -25,9 +23,6 @@ const HERO_CATEGORIES: { id: HeroCategory; label: string }[] = [
 export default function HeroesRoom() {
   const { setRoomAudio } = useAudio();
   const [selectedCategory, setSelectedCategory] = useState<'ALL' | HeroCategory>('ALL');
-  const [addedPhotos, setAddedPhotos] = useState<StoredRoomPhoto[]>(() =>
-    getStoredRoomPhotos('heroes'),
-  );
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   useEffect(() => {
@@ -35,23 +30,15 @@ export default function HeroesRoom() {
   }, [setRoomAudio]);
 
   const lightboxItems: LightboxItem[] = useMemo(
-    () => [
-      ...HEROES.filter((h) => Boolean(h.photo)).map((h) => ({
+    () =>
+      HEROES.filter((h) => Boolean(h.photo)).map((h) => ({
         id: h.id,
         src: h.photo!,
         title: h.name,
         caption: h.story,
         meta: h.achievementTitle,
       })),
-      ...addedPhotos.map((p) => ({
-        id: p.id,
-        src: p.src,
-        title: p.title,
-        caption: p.caption,
-        meta: p.category || 'Heroes',
-      })),
-    ],
-    [addedPhotos],
+    [],
   );
 
   const filteredHeroes = useMemo(() => {
@@ -154,24 +141,11 @@ export default function HeroesRoom() {
           })}
         </div>
 
-        <AddPhotoBox
-          roomKey="heroes"
-          roomLabel="Heroes"
-          accentColor="#3ed48c"
-          categories={HERO_CATEGORIES.map((c) => ({ value: c.label, label: c.label }))}
-          uploadedPhotos={addedPhotos}
-          onPhotosChange={setAddedPhotos}
-          onOpenLightbox={(id) => {
-            const idx = lightboxItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
-
-        {HEROES.length === 0 && addedPhotos.length === 0 ? (
+        {HEROES.length === 0 ? (
           <EmptyState
             icon={<Trophy className="h-6 w-6" />}
             title="Trophy shelves await your champions"
-            description="Add toppers, helpers, sports & cultural champions, hackathon winners, and project winners in /src/data/heroes.ts or click Add Photo above."
+            description="Add toppers, helpers, sports & cultural champions, hackathon winners, and project winners in /src/data/heroes.ts."
             hint="/src/data/heroes.ts"
           />
         ) : HEROES.length === 0 ? null : filteredHeroes.length === 0 ? (
