@@ -17,6 +17,21 @@ import { FIRST_FLOOR_ROOMS } from '@/data/rooms';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { MobileMovePad } from '@/components/common/MobileMovePad';
+import {
+  MemoryBookReaderModal,
+  type MemoryBookData,
+} from '@/components/room-3d/MemoryBookReaderModal';
+import {
+  buildBrassChandelier,
+  buildInteractiveBookshelf,
+  buildRealisticLoungeSet,
+} from '@/components/room-3d/architecturalInterior';
+import {
+  buildBotanicalPlant,
+  createHardwoodTextures,
+  createPlasterTextures,
+  createPorcelainTileTextures,
+} from '@/lib/pbrTextures';
 import { useAudio } from '@/hooks/useAudio';
 import { useMascot } from '@/hooks/useMascot';
 import { usePrefetch } from '@/hooks/usePrefetch';
@@ -30,7 +45,7 @@ interface House3DWorldProps {
 
 interface InteractiveTargetInfo {
   id: string;
-  kind: 'member' | 'group' | 'slot' | 'cr' | 'stairs' | 'store' | 'room';
+  kind: 'member' | 'group' | 'slot' | 'cr' | 'stairs' | 'store' | 'room' | 'book';
   title: string;
   subtitle?: string;
   badge?: string;
@@ -40,6 +55,7 @@ interface InteractiveTargetInfo {
   route?: string;
   lightboxSrc?: string;
   zone?: string;
+  book?: MemoryBookData;
 }
 
 const PIN_HEX = ['#ffd93b', '#3ed48c', '#ff86b8', '#8fb8ff', '#ff8a3d'];
@@ -211,7 +227,63 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const [hoverScreenPos, setHoverScreenPos] = useState<{ x: number; y: number } | null>(null);
   const [playerMini, setPlayerMini] = useState({ x: 0, z: 3.5, yaw: 0, floor: 0 });
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
+  const [openBook, setOpenBook] = useState<MemoryBookData | null>(null);
   const [showDoorWelcome, setShowDoorWelcome] = useState(activeWall === 'center');
+
+  const hallBooks = useMemo<[MemoryBookData, MemoryBookData]>(() => {
+    const groupPages = GROUP_PHOTOS.map((g, idx) => ({
+      id: g.id,
+      title: g.title,
+      image: g.full,
+      caption: g.caption,
+      story:
+        g.caption ||
+        `${g.event} (${g.year}) — treasured snapshot from our SRKR AIDS-B memories.`,
+      subtitle: `${g.event} · ${g.year}`,
+      tags: ['GroupPhotos', g.event, g.year, `Plate-${idx + 1}`].filter(Boolean),
+      accent: '#ffd93b',
+    }));
+
+    const memberPages = MEMBERS.filter(
+      (m) => m.photo?.full && !m.photo.full.endsWith('.svg'),
+    ).map((m) => ({
+      id: `member-${m.regNo}`,
+      title: m.name,
+      image: m.photo!.full,
+      caption: m.nickname ? `“${m.nickname}”` : m.regNo,
+      story:
+        m.memory ||
+        `${m.name} (${m.regNo}) — proud classmate of SRKR AI&DS-B (2023–2027).`,
+      subtitle: [m.regNo, m.hometown, m.dreamJob].filter(Boolean).join(' · '),
+      tags: [`Batch-${m.batch}`, m.regNo.slice(-2), 'Classmate', 'SRKR-AIDS-B'].filter(Boolean),
+      accent: '#3ed48c',
+    }));
+
+    return [
+      {
+        id: 'hall-group-book',
+        volumeLabel: 'Book I',
+        title: 'House Memory Chronicle',
+        subtitle: 'Group Photos & Events',
+        coverColor: '#253370',
+        spineColor: '#19224d',
+        accentHex: '#d4af37',
+        pages: groupPages.length > 0 ? groupPages : memberPages.slice(0, 6),
+      },
+      {
+        id: 'hall-class-book',
+        volumeLabel: 'Book II',
+        title: 'AIDS-B Class Portraits',
+        subtitle: 'Friends & Stories',
+        coverColor: '#6d2336',
+        spineColor: '#4a1523',
+        accentHex: '#e5c158',
+        pages: memberPages,
+      },
+    ];
+  }, []);
+  const hallBooksRef = useRef(hallBooks);
+  hallBooksRef.current = hallBooks;
 
   // Show the animated welcome banner only right when entering through the main door
   useEffect(() => {
@@ -367,13 +439,65 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     corridorLamp.position.set(0, 6.4, -15);
     scene.add(corridorLamp);
 
-    const wallCreamMat = new THREE.MeshStandardMaterial({ color: 0xfff3de, roughness: 0.85 });
-    const floorWoodMat = new THREE.MeshStandardMaterial({ color: 0xc8925a, roughness: 0.65 });
-    const rugMat = new THREE.MeshStandardMaterial({ color: 0xb7a387, roughness: 0.95 });
-    const walnutMat = new THREE.MeshStandardMaterial({ color: 0x6f4324, roughness: 0.58 });
-    const inkMat = new THREE.MeshStandardMaterial({ color: 0x0e0e2c, roughness: 0.4 });
-    const mintMat = new THREE.MeshStandardMaterial({ color: 0x3ed48c, roughness: 0.6 });
-    const cordMat = new THREE.MeshBasicMaterial({ color: 0x0e0e2c });
+    const texturesToDispose: THREE.Texture[] = [];
+    const floatingFrames: { mesh: THREE.Object3D; baseY: number; phase: number }[] = [];
+
+    // Photorealistic Architectural PBR Materials (veined porcelain tiles, stucco walls, walnut wood)
+    const wallTex = createPlasterTextures(6, 2, '#f2ede3');
+    const hallTileTex = createPorcelainTileTextures(10, 10, false);
+    const corrTileTex = createPorcelainTileTextures(4, 12, false);
+    const woodTex = createHardwoodTextures(2, 2, '#5a361e', '#381e0f');
+    texturesToDispose.push(
+      wallTex.map,
+      wallTex.bumpMap,
+      hallTileTex.map,
+      hallTileTex.bumpMap,
+      hallTileTex.roughnessMap,
+      corrTileTex.map,
+      corrTileTex.bumpMap,
+      corrTileTex.roughnessMap,
+      woodTex.map,
+      woodTex.bumpMap,
+    );
+
+    const wallCreamMat = new THREE.MeshStandardMaterial({
+      map: wallTex.map,
+      bumpMap: wallTex.bumpMap,
+      bumpScale: 0.014,
+      roughness: 0.78,
+    });
+    const floorTileMat = new THREE.MeshStandardMaterial({
+      map: hallTileTex.map,
+      bumpMap: hallTileTex.bumpMap,
+      bumpScale: 0.022,
+      roughnessMap: hallTileTex.roughnessMap,
+      roughness: 0.35,
+      metalness: 0.08,
+    });
+    const corrTileMat = new THREE.MeshStandardMaterial({
+      map: corrTileTex.map,
+      bumpMap: corrTileTex.bumpMap,
+      bumpScale: 0.022,
+      roughnessMap: corrTileTex.roughnessMap,
+      roughness: 0.35,
+      metalness: 0.08,
+    });
+    const floorWoodMat = new THREE.MeshStandardMaterial({
+      map: woodTex.map,
+      bumpMap: woodTex.bumpMap,
+      bumpScale: 0.015,
+      roughness: 0.48,
+    });
+    const rugMat = new THREE.MeshStandardMaterial({ color: 0x7c6d5c, roughness: 0.94 });
+    const walnutMat = floorWoodMat;
+    const brassMat = new THREE.MeshStandardMaterial({
+      color: 0xd4af37,
+      metalness: 0.8,
+      roughness: 0.28,
+    });
+    const inkMat = new THREE.MeshStandardMaterial({ color: 0x1e202b, roughness: 0.4, metalness: 0.5 });
+    const trimCreamMat = new THREE.MeshStandardMaterial({ color: 0xe3dac9, roughness: 0.65 });
+    const cordMat = new THREE.MeshBasicMaterial({ color: 0x2b241d });
     const haloMat = new THREE.MeshBasicMaterial({ color: 0xffd93b, side: THREE.DoubleSide });
 
     const ceilingGroup = new THREE.Group();
@@ -381,18 +505,81 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
     const interactables: THREE.Object3D[] = [];
     const targetInfoMap = new Map<THREE.Object3D, InteractiveTargetInfo>();
-    const texturesToDispose: THREE.Texture[] = [];
-    const floatingFrames: { mesh: THREE.Object3D; baseY: number; phase: number }[] = [];
 
-    // ==================== GROUND FLOOR HALL ====================
-    const hallFloor = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.2, 15.2), floorWoodMat);
+    // ==================== GROUND FLOOR HALL (REALISTIC MARBLE TILED FLOOR & ARCHITECTURE) ====================
+    const hallFloor = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.2, 15.2), floorTileMat);
     hallFloor.position.set(0, -0.1, 0);
     hallFloor.receiveShadow = true;
     scene.add(hallFloor);
 
-    const hallRug = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.03, 5.2), rugMat);
-    hallRug.position.set(0, 0.02, -0.2);
+    // Compact woven runner rug in center leaving wide marble tiles visible all around
+    const hallRug = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.024, 3.6), rugMat);
+    hallRug.position.set(0, 0.015, -0.4);
+    hallRug.receiveShadow = true;
     scene.add(hallRug);
+
+    // Architectural baseboard skirting & chair-rail molding + corner pilasters
+    [
+      { w: 15.0, h: 0.14, d: 0.1, x: 0, y: 0.07, z: 7.36 },
+      { w: 0.1, h: 0.14, d: 15.0, x: -7.36, y: 0.07, z: 0 },
+      { w: 0.1, h: 0.14, d: 15.0, x: 7.36, y: 0.07, z: 0 },
+    ].forEach((b) => {
+      const sk = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), trimCreamMat);
+      sk.position.set(b.x, b.y, b.z);
+      scene.add(sk);
+    });
+
+    // Overhead warm brass chandelier casting cozy golden hall light
+    const hallChandelier = buildBrassChandelier(brassMat);
+    hallChandelier.position.set(0, 4.3, -0.2);
+    ceilingGroup.add(hallChandelier);
+
+    // Tufted Lounge Sofa + Glass Coffee Table on Left Lounge Nook
+    const hallLounge = buildRealisticLoungeSet('#2c3e55', brassMat, inkMat);
+    hallLounge.position.set(-4.65, 0, -0.4);
+    hallLounge.rotation.y = Math.PI / 2;
+    scene.add(hallLounge);
+
+    // Prominent Walnut & Brass Memory Bookshelf on Right Hall Nook (clearly visible on entry!)
+    const { group: hallBookshelf, bookAnims: hallBookAnims } = buildInteractiveBookshelf(
+      hallBooksRef.current,
+      texturesToDispose,
+      haloMat,
+      brassMat,
+    );
+    hallBookshelf.position.set(4.55, 0, -1.65);
+    hallBookshelf.rotation.y = -0.72;
+    scene.add(hallBookshelf);
+
+    let hallPickingBookIdx: number | null = null;
+    let hallPickingElapsed = 0;
+
+    hallBookAnims.forEach((b, idx) => {
+      const bk = hallBooksRef.current[idx];
+      interactables.push(b.pivot);
+      targetInfoMap.set(b.pivot, {
+        id: bk.id,
+        kind: 'book',
+        title: `${bk.volumeLabel} · ${bk.title}`,
+        subtitle: `${bk.pages.length} memory spreads`,
+        badge: 'Memory Book',
+        detailLine: 'Click book to pick up & flip pages (Photo + Notes & Tags)',
+        zone: 'Hall Shelf',
+        book: bk,
+      });
+    });
+
+    // Realistic Botanical Potted Indoor Palms around Hall corners & entrance
+    [
+      [-5.95, 0, -4.8, 1.25],
+      [5.95, 0, -4.8, 1.25],
+      [-5.65, 0, 5.1, 1.1],
+      [5.65, 0, 5.1, 1.1],
+    ].forEach(([px, py, pz, s]) => {
+      const plant = buildBotanicalPlant(s);
+      plant.position.set(px, py, pz);
+      scene.add(plant);
+    });
 
     // 3D Floor Welcome Mat right inside the main entrance
     const matTex = makeWelcomeMatTexture();
@@ -769,12 +956,15 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       route: '/store',
     });
 
-    const storePassageFloor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.2, 3.2), floorWoodMat);
+    const storePassageFloor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.2, 3.2), floorTileMat);
     storePassageFloor.position.set(0, -0.1, -8.5);
+    storePassageFloor.receiveShadow = true;
     scene.add(storePassageFloor);
-    const storePlant = new THREE.Mesh(new THREE.DodecahedronGeometry(0.45, 1), mintMat);
-    storePlant.position.set(0, 0.8, -8.5);
-    scene.add(storePlant);
+    const storePlantL = buildBotanicalPlant(0.95);
+    storePlantL.position.set(-1.1, 0, -7.25);
+    const storePlantR = buildBotanicalPlant(0.95);
+    storePlantR.position.set(1.1, 0, -7.25);
+    scene.add(storePlantL, storePlantR);
 
     const stairStepGeo = new THREE.BoxGeometry(0.6, 0.36, 1.3);
     const buildFlight = (isLeft: boolean) => {
@@ -819,8 +1009,9 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     corridorGroup.position.set(0, 3.6, 0);
     scene.add(corridorGroup);
 
-    const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.2, 17.5), floorWoodMat);
+    const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.2, 17.5), corrTileMat);
     corrFloor.position.set(0, -0.1, -17);
+    corrFloor.receiveShadow = true;
     corridorGroup.add(corrFloor);
 
     const corrCeiling = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.2, 17.5), wallCreamMat);
@@ -1035,7 +1226,17 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
       setInspected(info);
 
-      if (info.kind === 'stairs') {
+      if (info.kind === 'book' && info.book) {
+        const pickedIdx = hallBookAnims.findIndex((b) => b.pivot === hitTarget);
+        if (pickedIdx >= 0 && hallPickingBookIdx === null) {
+          if (reducedMotion) {
+            setOpenBook(info.book);
+          } else {
+            hallPickingBookIdx = pickedIdx;
+            hallPickingElapsed = 0;
+          }
+        }
+      } else if (info.kind === 'stairs') {
         triggerClimbStairs();
       } else if (info.kind === 'store') {
         triggerEnterStore();
@@ -1131,6 +1332,38 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
           : 99;
         const targetRot = dist < 2.8 ? (d.isLeft ? -1.35 : 1.35) : 0;
         d.pivot.rotation.y += (targetRot - d.pivot.rotation.y) * 0.1;
+      });
+
+      // Animate Grand Hall shelf book pick-up motion
+      hallBookAnims.forEach((b, idx) => {
+        if (hallPickingBookIdx === idx) {
+          hallPickingElapsed += dt;
+          const t = Math.min(1, hallPickingElapsed / 0.42);
+          const ease = 1 - Math.pow(1 - t, 3);
+          b.pivot.position.set(
+            b.basePos.x * (1 - ease * 0.65),
+            b.basePos.y + ease * 0.34,
+            b.basePos.z + ease * 0.56,
+          );
+          b.pivot.rotation.set(
+            THREE.MathUtils.lerp(b.baseRot.x, -0.58, ease),
+            THREE.MathUtils.lerp(b.baseRot.y, 0, ease),
+            0,
+          );
+          b.coverPivot.rotation.y = -ease * 1.45;
+          b.pivot.scale.setScalar(1 + ease * 0.28);
+
+          if (t >= 1) {
+            const bookToOpen = hallBooksRef.current[idx];
+            hallPickingBookIdx = null;
+            hallPickingElapsed = 0;
+            b.pivot.position.copy(b.basePos);
+            b.pivot.rotation.copy(b.baseRot);
+            b.coverPivot.rotation.y = 0;
+            b.pivot.scale.setScalar(1);
+            if (bookToOpen) setOpenBook(bookToOpen);
+          }
+        }
       });
 
       miniThrottle += dt;
@@ -1282,6 +1515,21 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
               className="ink-pill inline-flex items-center gap-1 rounded-full bg-[#8fb8ff] px-3 py-1 text-xs font-extrabold text-[#0e0e2c]"
             >
               <ArrowUp className="h-3.5 w-3.5" /> Climb Stairs
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('cameraMove');
+                cameraGoalRef.current = {
+                  pos: new THREE.Vector3(2.2, 1.65, 0.35),
+                  yaw: -0.78,
+                  pitch: -0.1,
+                  active: true,
+                };
+              }}
+              className="ink-pill inline-flex items-center gap-1 rounded-full bg-[#ffd93b] px-3 py-1 text-xs font-extrabold text-[#0e0e2c]"
+            >
+              Bookshelf
             </button>
             <button
               type="button"
@@ -1443,6 +1691,15 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         currentIndex={lightboxIndex}
         onClose={() => setLightboxIndex(null)}
         onChangeIndex={(next) => setLightboxIndex(next)}
+      />
+
+      <MemoryBookReaderModal
+        book={openBook}
+        onClose={() => setOpenBook(null)}
+        onZoomImage={(id) => {
+          const idx = lightboxItems.findIndex((x) => x.id === id);
+          if (idx >= 0) setLightboxIndex(idx);
+        }}
       />
     </section>
   );

@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import {
+  buildBotanicalPlant,
+  createHardwoodTextures,
+  createPlasterTextures,
+  createTravertineTextures,
+} from '@/lib/pbrTextures';
 
 interface OutsideVilla3DProps {
   isLit: boolean;
@@ -74,23 +80,67 @@ export function OutsideVilla3D({ isLit, isEntering, reducedMotion }: OutsideVill
     interiorLight.position.set(0, 2.1, 0.6);
     scene.add(interiorLight);
 
-    // Materials
-    const creamWallMat = new THREE.MeshStandardMaterial({ color: 0xf7efe1, roughness: 0.72 });
-    const trimMat = new THREE.MeshStandardMaterial({ color: 0xe6dac5, roughness: 0.65 });
-    const darkFrameMat = new THREE.MeshStandardMaterial({ color: 0x1e202c, roughness: 0.45, metalness: 0.35 });
-    const roofMat = new THREE.MeshStandardMaterial({ color: 0x2c333a, roughness: 0.5, metalness: 0.25 });
-    const woodDoorMat = new THREE.MeshStandardMaterial({ color: 0x5c361c, roughness: 0.55 });
-    const lawnMat = new THREE.MeshStandardMaterial({ color: 0x2c6e49, roughness: 0.9 });
-    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd5cab7, roughness: 0.75 });
-    const foliageMat = new THREE.MeshStandardMaterial({ color: 0x3ed48c, roughness: 0.75 });
-    const foliageDarkMat = new THREE.MeshStandardMaterial({ color: 0x236b47, roughness: 0.8 });
+    // Realistic Architectural PBR Textures & Materials
+    const wallTex = createPlasterTextures(4, 2, '#eee8dc');
+    const woodTex = createHardwoodTextures(2, 2, '#5a361e', '#3a2010');
+    const travTex = createTravertineTextures(5, 5);
+    const texturesToDispose = [
+      wallTex.map,
+      wallTex.bumpMap,
+      woodTex.map,
+      woodTex.bumpMap,
+      travTex.map,
+      travTex.bumpMap,
+    ];
 
-    const windowMat = new THREE.MeshStandardMaterial({
-      color: 0x2a333d,
-      emissive: 0xffd24d,
+    const creamWallMat = new THREE.MeshStandardMaterial({
+      map: wallTex.map,
+      bumpMap: wallTex.bumpMap,
+      bumpScale: 0.015,
+      roughness: 0.78,
+    });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#ddd4c4', roughness: 0.58 });
+    const darkFrameMat = new THREE.MeshStandardMaterial({
+      color: '#1b1d24',
+      roughness: 0.35,
+      metalness: 0.65,
+    });
+    const roofMat = new THREE.MeshStandardMaterial({
+      color: '#262b33',
+      roughness: 0.42,
+      metalness: 0.45,
+    });
+    const woodDoorMat = new THREE.MeshStandardMaterial({
+      map: woodTex.map,
+      bumpMap: woodTex.bumpMap,
+      bumpScale: 0.018,
+      roughness: 0.45,
+    });
+    const brassHardwareMat = new THREE.MeshStandardMaterial({
+      color: '#d4af37',
+      metalness: 0.85,
+      roughness: 0.25,
+    });
+    const lawnMat = new THREE.MeshStandardMaterial({ color: '#244528', roughness: 0.94 });
+    const stoneMat = new THREE.MeshStandardMaterial({
+      map: travTex.map,
+      bumpMap: travTex.bumpMap,
+      bumpScale: 0.025,
+      roughness: 0.68,
+    });
+    const trunkMat = new THREE.MeshStandardMaterial({ color: '#473628', roughness: 0.9 });
+    const foliageMat = new THREE.MeshStandardMaterial({ color: '#2c4d2f', roughness: 0.72 });
+    const foliageDarkMat = new THREE.MeshStandardMaterial({ color: '#1d3621', roughness: 0.78 });
+
+    const windowMat = new THREE.MeshPhysicalMaterial({
+      color: 0x1e2833,
+      emissive: 0xffc966,
       emissiveIntensity: 0,
-      roughness: 0.2,
-      metalness: 0.1,
+      roughness: 0.08,
+      metalness: 0.18,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06,
+      reflectivity: 0.9,
     });
 
     const houseGroup = new THREE.Group();
@@ -162,15 +212,21 @@ export function OutsideVilla3D({ isLit, isEntering, reducedMotion }: OutsideVill
     innerGlowPlane.position.set(0, 1.25, -1.5);
     groundFloor.add(innerGlowPlane);
 
-    // Tall Left & Right Front Windows + Side Windows
+    // Tall Left & Right Architectural Windows with Mullion Grids
     const addWindow = (w: number, h: number, x: number, y: number, z: number, ry = 0) => {
       const frame = new THREE.Group();
       frame.position.set(x, y, z);
       frame.rotation.y = ry;
-      const border = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.12), darkFrameMat);
+      const border = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, h + 0.16, 0.14), darkFrameMat);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.08, 0.24), trimMat);
+      sill.position.set(0, -h / 2 - 0.07, 0.05);
       const glass = new THREE.Mesh(new THREE.PlaneGeometry(w, h), windowMat);
-      glass.position.z = 0.07;
-      frame.add(border, glass);
+      glass.position.z = 0.08;
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.035, h, 0.04), darkFrameMat);
+      vBar.position.z = 0.095;
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(w, 0.035, 0.04), darkFrameMat);
+      hBar.position.set(0, h * 0.12, 0.095);
+      frame.add(border, sill, glass, vBar, hBar);
       groundFloor.add(frame);
     };
     addWindow(1.5, 2.0, -2.3, 1.45, 2.61);
@@ -178,14 +234,16 @@ export function OutsideVilla3D({ isLit, isEntering, reducedMotion }: OutsideVill
     addWindow(1.6, 1.6, 3.51, 1.55, 0.4, Math.PI / 2);
     addWindow(1.6, 1.6, -3.51, 1.55, 0.4, -Math.PI / 2);
 
-    // Hinged Double Glass Entrance Doors
+    // Hinged Double Teak & Glass Entrance Doors + Brass Pull Handles
     const leftDoorPivot = new THREE.Group();
     leftDoorPivot.position.set(-1.05, 0, 2.55);
     const leftDoorLeaf = new THREE.Mesh(new THREE.BoxGeometry(1.03, 2.35, 0.08), woodDoorMat);
     leftDoorLeaf.position.set(0.515, 1.175, 0);
     const leftDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.95, 0.1), windowMat);
     leftDoorGlass.position.set(0.515, 1.2, 0);
-    leftDoorPivot.add(leftDoorLeaf, leftDoorGlass);
+    const leftHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 10), brassHardwareMat);
+    leftHandle.position.set(0.94, 1.1, 0.08);
+    leftDoorPivot.add(leftDoorLeaf, leftDoorGlass, leftHandle);
     groundFloor.add(leftDoorPivot);
 
     const rightDoorPivot = new THREE.Group();
@@ -194,8 +252,19 @@ export function OutsideVilla3D({ isLit, isEntering, reducedMotion }: OutsideVill
     rightDoorLeaf.position.set(-0.515, 1.175, 0);
     const rightDoorGlass = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.95, 0.1), windowMat);
     rightDoorGlass.position.set(-0.515, 1.2, 0);
-    rightDoorPivot.add(rightDoorLeaf, rightDoorGlass);
+    const rightHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.42, 10), brassHardwareMat);
+    rightHandle.position.set(-0.94, 1.1, 0.08);
+    rightDoorPivot.add(rightDoorLeaf, rightDoorGlass, rightHandle);
     groundFloor.add(rightDoorPivot);
+
+    // Warm Architectural Wall Sconce Lanterns beside Portico
+    [-1.42, 1.42].forEach((lx) => {
+      const fixture = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.12), darkFrameMat);
+      fixture.position.set(lx, 1.95, 2.66);
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.13), windowMat);
+      lens.position.set(lx, 1.95, 2.67);
+      groundFloor.add(fixture, lens);
+    });
 
     // Two Grand Cylindrical Portico Columns
     [-1.75, 1.75].forEach((cx) => {
@@ -280,29 +349,46 @@ export function OutsideVilla3D({ isLit, isEntering, reducedMotion }: OutsideVill
       houseGroup.add(tp);
     }
 
-    // Potted Trees & Garden Bushes
-    const addPlant = (x: number, y: number, z: number, scale = 1, dark = false) => {
-      const g = new THREE.Group();
-      g.position.set(x, y, z);
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.28 * scale, 0.2 * scale, 0.42 * scale, 12), trimMat);
-      pot.position.y = 0.21 * scale;
-      const bush = new THREE.Mesh(
-        new THREE.DodecahedronGeometry(0.45 * scale, 1),
-        dark ? foliageDarkMat : foliageMat,
-      );
-      bush.position.y = 0.65 * scale;
-      bush.castShadow = true;
-      g.add(pot, bush);
-      houseGroup.add(g);
+    // Sculpted Realistic Botanical Courtyard Trees & Potted Shrubs
+    const addExteriorTree = (x: number, y: number, z: number, scale = 1, dark = false) => {
+      const tree = new THREE.Group();
+      tree.position.set(x, y, z);
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.22 * scale, 1.5 * scale, 10), trunkMat);
+      trunk.position.y = 0.75 * scale;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const canopyMat = dark ? foliageDarkMat : foliageMat;
+      [
+        [0, 1.75, 0, 0.72],
+        [-0.36, 1.55, 0.22, 0.52],
+        [0.36, 1.6, -0.18, 0.5],
+        [0.14, 2.08, 0.16, 0.48],
+      ].forEach(([cx, cy, cz, r]) => {
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(r * scale, 14, 12), canopyMat);
+        crown.scale.set(1.05, 0.86, 1.05);
+        crown.position.set(cx * scale, cy * scale, cz * scale);
+        crown.castShadow = true;
+        crown.receiveShadow = true;
+        tree.add(crown);
+      });
+      houseGroup.add(tree);
     };
 
-    addPlant(-2.35, 0.34, 3.85, 1.05, false);
-    addPlant(2.35, 0.34, 3.85, 1.05, true);
-    addPlant(-2.6, 3.64, 3.4, 0.85, false);
-    addPlant(2.1, 3.64, 3.3, 1.15, true);
-    addPlant(-1.6, 6.5, 1.2, 0.95, false);
-    addPlant(-6.2, 0, -1.5, 2.3, true);
-    addPlant(6.4, 0, -1.2, 2.5, false);
+    const p1 = buildBotanicalPlant(1.1);
+    p1.position.set(-2.35, 0.34, 3.85);
+    const p2 = buildBotanicalPlant(1.1);
+    p2.position.set(2.35, 0.34, 3.85);
+    const p3 = buildBotanicalPlant(0.9);
+    p3.position.set(-2.6, 3.64, 3.4);
+    const p4 = buildBotanicalPlant(1.15);
+    p4.position.set(2.1, 3.64, 3.3);
+    const p5 = buildBotanicalPlant(0.95);
+    p5.position.set(-1.6, 6.5, 1.2);
+    houseGroup.add(p1, p2, p3, p4, p5);
+
+    addExteriorTree(-6.2, 0, -1.5, 1.75, true);
+    addExteriorTree(6.4, 0, -1.2, 1.85, false);
 
     // Floating Firefly particles
     const ffGeo = new THREE.BufferGeometry();
@@ -377,6 +463,7 @@ export function OutsideVilla3D({ isLit, isEntering, reducedMotion }: OutsideVill
       window.cancelAnimationFrame(animId);
       window.removeEventListener('resize', onResize);
       controls.dispose();
+      texturesToDispose.forEach((t) => t.dispose());
       renderer.dispose();
       if (renderer.domElement.parentNode === container) {
         container.removeChild(renderer.domElement);

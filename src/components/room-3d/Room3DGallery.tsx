@@ -10,6 +10,17 @@ import {
   type BookMemoryPage,
   type MemoryBookData,
 } from './MemoryBookReaderModal';
+import {
+  buildBrassChandelier,
+  buildInteractiveBookshelf,
+  buildRealisticLoungeSet,
+} from './architecturalInterior';
+import {
+  buildBotanicalPlant,
+  createHardwoodTextures,
+  createPlasterTextures,
+  createPorcelainTileTextures,
+} from '@/lib/pbrTextures';
 import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 export interface Room3DPhotoItem {
@@ -214,73 +225,6 @@ function makeRoomHeaderPlaque(
   return tex;
 }
 
-function makeRoomTileTexture(isNight: boolean, accentHex: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d')!;
-
-  const tile = 128;
-  const lightTone = isNight ? '#352c52' : '#f3ead9';
-  const warmTone = isNight ? '#2a2244' : '#e6d7be';
-  const groutColor = isNight ? '#1b152c' : '#baa88c';
-
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 4; col++) {
-      const x = col * tile;
-      const y = row * tile;
-      ctx.fillStyle = (row + col) % 2 === 0 ? lightTone : warmTone;
-      ctx.fillRect(x, y, tile, tile);
-
-      // Subtle inner tile bevel highlight
-      ctx.strokeStyle = isNight ? 'rgba(255,255,255,0.06)' : 'rgba(255,255,255,0.5)';
-      ctx.lineWidth = 2;
-      ctx.strokeRect(x + 4, y + 4, tile - 8, tile - 8);
-
-      // Minute geometric corner diamond inlay
-      ctx.save();
-      ctx.translate(x + tile / 2, y + tile / 2);
-      ctx.rotate(Math.PI / 4);
-      ctx.fillStyle = isNight ? 'rgba(255,217,59,0.12)' : 'rgba(133,82,45,0.07)';
-      ctx.fillRect(-7, -7, 14, 14);
-      ctx.restore();
-    }
-  }
-
-  // Subtle corner diamond rosette accent per 2x2 repeat
-  ctx.save();
-  ctx.translate(256, 256);
-  ctx.rotate(Math.PI / 4);
-  ctx.fillStyle = accentHex;
-  ctx.globalAlpha = isNight ? 0.35 : 0.28;
-  ctx.fillRect(-10, -10, 20, 20);
-  ctx.restore();
-  ctx.globalAlpha = 1;
-
-  // Crisp tile grout grid lines
-  ctx.strokeStyle = groutColor;
-  ctx.lineWidth = 4;
-  for (let i = 0; i <= 4; i++) {
-    ctx.beginPath();
-    ctx.moveTo(i * tile, 0);
-    ctx.lineTo(i * tile, 512);
-    ctx.stroke();
-
-    ctx.beginPath();
-    ctx.moveTo(0, i * tile);
-    ctx.lineTo(512, i * tile);
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.wrapS = THREE.RepeatWrapping;
-  tex.wrapT = THREE.RepeatWrapping;
-  tex.repeat.set(9, 8.5);
-  tex.anisotropy = 4;
-  return tex;
-}
-
 function makeWovenRugTexture(rugColor: string): THREE.CanvasTexture {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
@@ -313,58 +257,6 @@ function makeWovenRugTexture(rugColor: string): THREE.CanvasTexture {
   ctx.ellipse(256, 192, 92, 54, 0, 0, Math.PI * 2);
   ctx.stroke();
   ctx.globalAlpha = 1;
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
-function makeBookCoverTexture(title: string, badge: string, bgHex: string, foilHex: string): THREE.CanvasTexture {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256;
-  canvas.height = 360;
-  const ctx = canvas.getContext('2d')!;
-
-  ctx.fillStyle = bgHex;
-  ctx.fillRect(0, 0, 256, 360);
-
-  // Gold foil embossed border
-  ctx.strokeStyle = foilHex;
-  ctx.lineWidth = 8;
-  ctx.strokeRect(18, 18, 220, 324);
-  ctx.lineWidth = 2;
-  ctx.strokeRect(28, 28, 200, 304);
-
-  // Badge pill on cover
-  ctx.fillStyle = foilHex;
-  ctx.fillRect(58, 56, 140, 30);
-  ctx.fillStyle = '#0e0e2c';
-  ctx.font = 'bold 15px monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText(badge, 128, 77);
-
-  // Book title
-  ctx.fillStyle = '#fffaf0';
-  ctx.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
-  const words = title.split(' ');
-  let line = '';
-  let y = 148;
-  for (const w of words) {
-    const test = line ? `${line} ${w}` : w;
-    if (test.length > 13) {
-      ctx.fillText(line, 128, y);
-      line = w;
-      y += 32;
-    } else {
-      line = test;
-    }
-  }
-  if (line) ctx.fillText(line, 128, y);
-
-  // Bottom school crest line
-  ctx.fillStyle = foilHex;
-  ctx.font = 'bold 14px monospace';
-  ctx.fillText('SRKR · AIDS-B', 128, 296);
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -560,7 +452,7 @@ export function Room3DGallery({
     } else if (focus === 'back') {
       cameraGoalRef.current = { x: 0, y: 1.85, z: -0.8, yaw: 0, pitch: 0.04 };
     } else if (focus === 'bookshelf') {
-      cameraGoalRef.current = { x: 2.35, y: 1.65, z: -2.05, yaw: -0.78, pitch: -0.14 };
+      cameraGoalRef.current = { x: 1.55, y: 1.62, z: -0.65, yaw: -0.62, pitch: -0.12 };
     }
   };
 
@@ -589,6 +481,10 @@ export function Room3DGallery({
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.domElement.style.touchAction = 'none';
     container.innerHTML = '';
@@ -598,51 +494,74 @@ export function Room3DGallery({
     const interactables: THREE.Object3D[] = [];
     const targetInfoMap = new Map<THREE.Object3D, FrameTargetInfo>();
 
-    // Lighting
+    // Realistic Architectural Lighting
     const hemi = new THREE.HemisphereLight(
-      isNightTerrace ? '#b892ff' : '#fffaf0',
-      isNightTerrace ? '#2b1e38' : '#d6c3a5',
-      isNightTerrace ? 1.1 : 1.35,
+      isNightTerrace ? '#b8a2ff' : '#fffaf0',
+      isNightTerrace ? '#261e38' : '#b8a78c',
+      isNightTerrace ? 0.95 : 1.12,
     );
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight('#fff2d6', isNightTerrace ? 0.75 : 1.0);
-    keyLight.position.set(4, 7, 5);
+    const keyLight = new THREE.DirectionalLight('#fff2d6', isNightTerrace ? 0.85 : 1.18);
+    keyLight.position.set(4, 7.5, 4.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
     scene.add(keyLight);
 
-    const accentPoint = new THREE.PointLight(accentColor, 1.1, 18);
-    accentPoint.position.set(0, 3.6, -1.5);
+    const accentPoint = new THREE.PointLight(isNightTerrace ? '#ffd57a' : '#ffebc2', 1.25, 18);
+    accentPoint.position.set(0, 3.6, -1.2);
     scene.add(accentPoint);
 
-    // Materials
+    // Photorealistic PBR Materials (veined porcelain tiles, plaster walls, walnut trim)
+    const wallPbr = createPlasterTextures(5, 2, isNightTerrace ? '#28223d' : '#f1ebe0');
+    const tilePbr = createPorcelainTileTextures(9, 8.5, isNightTerrace);
+    const woodPbr = createHardwoodTextures(2, 2, '#5a361e', '#381e0f');
+    texturesToDispose.push(
+      wallPbr.map,
+      wallPbr.bumpMap,
+      tilePbr.map,
+      tilePbr.bumpMap,
+      tilePbr.roughnessMap,
+      woodPbr.map,
+      woodPbr.bumpMap,
+    );
+
     const wallMat = new THREE.MeshStandardMaterial({
-      color: isNightTerrace ? '#2a2042' : '#fbf7ee',
-      roughness: 0.9,
+      map: wallPbr.map,
+      bumpMap: wallPbr.bumpMap,
+      bumpScale: 0.014,
+      roughness: 0.82,
     });
     const wainscotMat = new THREE.MeshStandardMaterial({
-      color: isNightTerrace ? '#352752' : '#e6dcc8',
-      roughness: 0.85,
+      color: isNightTerrace ? '#32294a' : '#e3dac8',
+      roughness: 0.72,
     });
-    const floorTex = makeRoomTileTexture(isNightTerrace, accentColor);
-    texturesToDispose.push(floorTex);
     const floorMat = new THREE.MeshStandardMaterial({
-      map: floorTex,
-      roughness: 0.42,
-      metalness: 0.06,
+      map: tilePbr.map,
+      bumpMap: tilePbr.bumpMap,
+      bumpScale: 0.025,
+      roughnessMap: tilePbr.roughnessMap,
+      roughness: 0.34,
+      metalness: 0.08,
     });
-    const rugTex = makeWovenRugTexture(roomKey === 'special-guests' ? '#b82542' : accentColor);
+    const rugTex = makeWovenRugTexture(roomKey === 'special-guests' ? '#8f1f36' : '#736556');
     texturesToDispose.push(rugTex);
     const rugMat = new THREE.MeshStandardMaterial({
       map: rugTex,
-      roughness: 0.9,
+      roughness: 0.92,
     });
-    const woodFrameMat = new THREE.MeshStandardMaterial({ color: '#4c2916', roughness: 0.55 });
+    const woodFrameMat = new THREE.MeshStandardMaterial({
+      map: woodPbr.map,
+      bumpMap: woodPbr.bumpMap,
+      bumpScale: 0.014,
+      roughness: 0.48,
+    });
     const brassMat = new THREE.MeshStandardMaterial({
-      color: '#e5b842',
-      metalness: 0.65,
-      roughness: 0.3,
+      color: '#d4af37',
+      metalness: 0.8,
+      roughness: 0.26,
     });
-    const trimMat = new THREE.MeshStandardMaterial({ color: '#261710', roughness: 0.6 });
+    const trimMat = new THREE.MeshStandardMaterial({ color: '#2b1d14', roughness: 0.55 });
     const haloMat = new THREE.MeshBasicMaterial({
       color: '#ffd93b',
       transparent: true,
@@ -650,28 +569,30 @@ export function Room3DGallery({
       side: THREE.DoubleSide,
     });
 
-    // Room Shell (13m x 4.5m x 12m) + Patterned Tiled Floor
+    // Room Shell (13m x 4.5m x 12m) + Gleaming Porcelain Tile Floor
     const floor = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.2, 12.2), floorMat);
     floor.position.set(0, -0.1, 0);
+    floor.receiveShadow = true;
     scene.add(floor);
 
+    // Compact woven center rug leaving wide gleaming floor tiles visible on all sides
     const rug = new THREE.Mesh(
-      new THREE.BoxGeometry(roomKey === 'special-guests' ? 2.4 : 6.2, 0.03, roomKey === 'special-guests' ? 9.2 : 4.6),
+      new THREE.BoxGeometry(roomKey === 'special-guests' ? 2.1 : 4.1, 0.024, roomKey === 'special-guests' ? 8.2 : 2.9),
       rugMat,
     );
-    rug.position.set(0, 0.02, -0.4);
+    rug.position.set(0, 0.016, 0.2);
+    rug.receiveShadow = true;
     scene.add(rug);
 
-    // Minute Rug Fringe Edges
-    const fringeMat = new THREE.MeshStandardMaterial({ color: '#fff8ec', roughness: 0.95 });
+    const fringeMat = new THREE.MeshStandardMaterial({ color: '#f7f0e2', roughness: 0.95 });
     [-1, 1].forEach((end) => {
-      const fW = roomKey === 'special-guests' ? 2.4 : 0.14;
-      const fD = roomKey === 'special-guests' ? 0.14 : 4.6;
-      const fringe = new THREE.Mesh(new THREE.BoxGeometry(fW, 0.018, fD), fringeMat);
+      const fW = roomKey === 'special-guests' ? 2.1 : 0.12;
+      const fD = roomKey === 'special-guests' ? 0.12 : 2.9;
+      const fringe = new THREE.Mesh(new THREE.BoxGeometry(fW, 0.016, fD), fringeMat);
       fringe.position.set(
-        roomKey === 'special-guests' ? 0 : end * 3.16,
+        roomKey === 'special-guests' ? 0 : end * 2.11,
         0.012,
-        roomKey === 'special-guests' ? -0.4 + end * 4.66 : -0.4,
+        roomKey === 'special-guests' ? 0.2 + end * 4.16 : 0.2,
       );
       scene.add(fringe);
     });
@@ -730,38 +651,23 @@ export function Room3DGallery({
       scene.add(col);
     });
 
-    // Minute Cozy Interior Details: 2 Potted Indoor Plants + Standing Floor Lamp + Side Table
-    const terracottaMat = new THREE.MeshStandardMaterial({ color: '#b85a3a', roughness: 0.72 });
-    const leafMat = new THREE.MeshStandardMaterial({ color: '#2e8b57', roughness: 0.58 });
-    const buildIndoorPlant = (px: number, pz: number, scale = 1) => {
-      const plant = new THREE.Group();
-      plant.position.set(px, 0, pz);
-      plant.scale.setScalar(scale);
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.18, 0.42, 12), terracottaMat);
-      pot.position.y = 0.21;
-      const rim = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.06, 12), terracottaMat);
-      rim.position.y = 0.42;
-      const soil = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.24, 0.24, 0.03, 12),
-        new THREE.MeshStandardMaterial({ color: '#3b281c' }),
-      );
-      soil.position.y = 0.43;
-      plant.add(pot, rim, soil);
-      [
-        [0, 0.72, 0, 0.22],
-        [-0.18, 0.64, 0.12, 0.17],
-        [0.18, 0.66, -0.1, 0.17],
-        [0.08, 0.85, 0.1, 0.15],
-        [-0.1, 0.78, -0.14, 0.15],
-      ].forEach(([lx, ly, lz, r]) => {
-        const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
-        leaf.position.set(lx, ly, lz);
-        plant.add(leaf);
-      });
-      scene.add(plant);
-    };
-    buildIndoorPlant(-5.35, -4.95, 1.08);
-    buildIndoorPlant(-5.45, 3.65, 0.92);
+    // Realistic Botanical Indoor Plants + Velvet Reading Lounge + Brass Chandelier
+    const plant1 = buildBotanicalPlant(1.12);
+    plant1.position.set(-5.35, 0, -4.95);
+    const plant2 = buildBotanicalPlant(0.95);
+    plant2.position.set(-5.45, 0, 3.65);
+    scene.add(plant1, plant2);
+
+    const loungeSet = buildRealisticLoungeSet('#3b4254', brassMat, trimMat);
+    loungeSet.position.set(-3.35, 0, -2.55);
+    loungeSet.rotation.y = 0.58;
+    scene.add(loungeSet);
+
+    if (!isNightTerrace) {
+      const chandelier = buildBrassChandelier(brassMat);
+      chandelier.position.set(0, 4.4, -0.4);
+      scene.add(chandelier);
+    }
 
     // Warm Brass Standing Floor Lamp in Left Corner
     const lampGroup = new THREE.Group();
@@ -780,7 +686,7 @@ export function Room3DGallery({
       }),
     );
     lampShade.position.y = 1.85;
-    const lampLight = new THREE.PointLight('#ffda7a', 0.7, 7);
+    const lampLight = new THREE.PointLight('#ffda7a', 0.75, 7.5);
     lampLight.position.set(0, 1.75, 0);
     lampGroup.add(lampBase, lampPole, lampShade, lampLight);
     scene.add(lampGroup);
@@ -886,141 +792,39 @@ export function Room3DGallery({
       scene.add(board, stand);
     }
 
-    // ==================== WOODEN BOOKSHELF WITH 2 CLICKABLE MEMORY BOOKS ====================
-    const bookshelfGroup = new THREE.Group();
-    bookshelfGroup.position.set(4.55, 0, -4.15);
-    bookshelfGroup.rotation.y = -0.52;
+    // ==================== WOODEN BOOKSHELF IN CLEAR RIGHT-FRONT SIGHTLINE ====================
+    const booksTuple: [MemoryBookData, MemoryBookData] = [
+      roomBooksRef.current[0],
+      roomBooksRef.current[1],
+    ];
+    const { group: bookshelfGroup, bookAnims: rawBookAnims } = buildInteractiveBookshelf(
+      booksTuple,
+      texturesToDispose,
+      haloMat,
+      brassMat,
+    );
+    bookshelfGroup.position.set(2.95, 0, -2.35);
+    bookshelfGroup.rotation.y = -0.45;
+    scene.add(bookshelfGroup);
 
-    const shelfMat = new THREE.MeshStandardMaterial({ color: '#5c341c', roughness: 0.56 });
-    const shelfBackMat = new THREE.MeshStandardMaterial({ color: '#3b1f0f', roughness: 0.72 });
-    const paperEdgeMat = new THREE.MeshStandardMaterial({ color: '#fff6de', roughness: 0.85 });
-
-    // Bookcase sides, back panel & 4 horizontal shelves
-    const sideLeft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.88, 0.44), shelfMat);
-    sideLeft.position.set(-0.76, 0.94, 0);
-    const sideRight = new THREE.Mesh(new THREE.BoxGeometry(0.08, 1.88, 0.44), shelfMat);
-    sideRight.position.set(0.76, 0.94, 0);
-    const shelfBack = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.84, 0.04), shelfBackMat);
-    shelfBack.position.set(0, 0.94, -0.2);
-    bookshelfGroup.add(sideLeft, sideRight, shelfBack);
-
-    [0.14, 0.62, 1.12, 1.86].forEach((sy) => {
-      const plank = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.05, 0.46), shelfMat);
-      plank.position.set(0, sy, 0);
-      bookshelfGroup.add(plank);
-    });
-
-    // Brass "MEMORY SHELF" nameplate on top header + small decorative pot on top
-    const shelfPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.09, 0.04), brassMat);
-    shelfPlaque.position.set(0, 1.86, 0.24);
-    bookshelfGroup.add(shelfPlaque);
-
-    const miniPot = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 0.16, 10), terracottaMat);
-    miniPot.position.set(-0.46, 1.96, 0);
-    const miniLeaf = new THREE.Mesh(new THREE.DodecahedronGeometry(0.11, 0), leafMat);
-    miniLeaf.position.set(-0.46, 2.09, 0);
-    bookshelfGroup.add(miniPot, miniLeaf);
-
-    // Decorative background row of muted books on bottom & top tiers
-    ['#4f6bff', '#3ed48c', '#ff8a3d', '#ffd93b', '#8fb8ff', '#ff86b8'].forEach((cHex, i) => {
-      const bgBook = new THREE.Mesh(
-        new THREE.BoxGeometry(0.075, 0.34 + (i % 2) * 0.05, 0.25),
-        new THREE.MeshStandardMaterial({ color: cHex, roughness: 0.6 }),
-      );
-      bgBook.position.set(-0.52 + i * 0.09, 0.34, -0.02);
-      bookshelfGroup.add(bgBook);
-    });
-
-    // 2 Prominent Interactive Leather Memory Books on the Reading Tier (y = 1.15)
-    interface BookAnimState {
-      pivot: THREE.Group;
-      basePos: THREE.Vector3;
-      baseRot: THREE.Euler;
-      coverPivot: THREE.Group;
-      hoverProgress: number;
-      pickProgress: number;
-    }
-    const bookAnims: BookAnimState[] = [];
-    let pickingBookIdx: number | null = null;
-    let pickingElapsed = 0;
-
-    const currentBooks = roomBooksRef.current;
-    [
-      { x: -0.3, z: 0.06, ry: 0.08, book: currentBooks[0] },
-      { x: 0.3, z: 0.06, ry: -0.08, book: currentBooks[1] },
-    ].forEach((spec, bIdx) => {
-      const bookPivot = new THREE.Group();
-      const basePos = new THREE.Vector3(spec.x, 1.38, spec.z);
-      const baseRot = new THREE.Euler(-0.18, spec.ry, 0);
-      bookPivot.position.copy(basePos);
-      bookPivot.rotation.copy(baseRot);
-
-      const bData = spec.book;
-      const coverTex = makeBookCoverTexture(bData.title, bData.volumeLabel.toUpperCase(), bData.coverColor, bData.accentHex);
-      texturesToDispose.push(coverTex);
-
-      const spineMat = new THREE.MeshStandardMaterial({ color: bData.spineColor, roughness: 0.45 });
-      const backCover = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.48, 0.025), spineMat);
-      backCover.position.set(0, 0, -0.045);
-
-      const pagesBlock = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.45, 0.065), paperEdgeMat);
-      pagesBlock.position.set(0.008, 0, 0);
-
-      const spineStrip = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.48, 0.115), spineMat);
-      spineStrip.position.set(-0.19, 0, 0);
-
-      // Hinged front cover group (swings open during pick-up animation!)
-      const coverPivot = new THREE.Group();
-      coverPivot.position.set(-0.18, 0, 0.045);
-      const frontCover = new THREE.Mesh(
-        new THREE.BoxGeometry(0.38, 0.48, 0.025),
-        [
-          spineMat,
-          spineMat,
-          spineMat,
-          spineMat,
-          new THREE.MeshBasicMaterial({ map: coverTex }),
-          spineMat,
-        ],
-      );
-      frontCover.position.set(0.18, 0, 0);
-      coverPivot.add(frontCover);
-
-      // Hover glow halo behind book
-      const bookHalo = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.6), haloMat);
-      bookHalo.position.set(0, 0, -0.065);
-      bookHalo.visible = false;
-      bookHalo.name = 'highlightHalo';
-
-      bookPivot.add(bookHalo, backCover, pagesBlock, spineStrip, coverPivot);
-      bookshelfGroup.add(bookPivot);
-
-      interactables.push(bookPivot);
-      targetInfoMap.set(bookPivot, {
+    const bookAnims = rawBookAnims.map((b, idx) => {
+      const bData = booksTuple[idx];
+      interactables.push(b.pivot);
+      targetInfoMap.set(b.pivot, {
         id: bData.id,
         kind: 'book',
         photo: null,
         book: bData,
         wallLabel: 'Bookshelf',
-        slotNumber: bIdx + 1,
+        slotNumber: idx + 1,
       });
-
-      bookAnims.push({
-        pivot: bookPivot,
-        basePos,
-        baseRot,
-        coverPivot,
+      return {
+        ...b,
         hoverProgress: 0,
-        pickProgress: 0,
-      });
+      };
     });
-
-    // Warm miniature reading light shining onto the 2 memory books
-    const shelfSpotLight = new THREE.PointLight('#ffd97d', 0.95, 4.5);
-    shelfSpotLight.position.set(0, 1.72, 0.35);
-    bookshelfGroup.add(shelfSpotLight);
-
-    scene.add(bookshelfGroup);
+    let pickingBookIdx: number | null = null;
+    let pickingElapsed = 0;
 
     // ==================== BUILD HANGING WALL PHOTO FRAMES & WIRED FAIRY LIGHTS ====================
     const slots = computeWallSlots(photos.length);
