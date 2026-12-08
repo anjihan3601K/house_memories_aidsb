@@ -62,7 +62,7 @@ export function OutsideScene() {
     unlockAndStart();
     playSfx('doorOpen');
     setPhase('entering');
-    const delay = reducedMotion ? 350 : 1600;
+    const delay = reducedMotion ? 200 : 850;
     window.setTimeout(() => {
       celebrate('Welcome home!');
       navigate('/hall');
@@ -91,7 +91,7 @@ export function OutsideScene() {
   const isEntering = phase === 'entering';
 
   return (
-    <main className="relative h-screen w-screen overflow-hidden bg-gradient-to-b from-[#20163b] via-[#6d3852] to-[#f49f67] select-none">
+    <main className="relative h-[100dvh] w-full overflow-hidden bg-gradient-to-b from-[#20163b] via-[#6d3852] to-[#f49f67] select-none">
       {/* Branded Paper-Ink Preloader */}
       <AnimatePresence>
         {phase === 'preloader' && !reducedMotion && (

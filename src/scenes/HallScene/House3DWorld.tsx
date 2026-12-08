@@ -22,6 +22,7 @@ import {
   type MemoryBookData,
 } from '@/components/room-3d/MemoryBookReaderModal';
 import {
+  buildAllMemberBookPages,
   buildBrassChandelier,
   buildInteractiveBookshelf,
   buildRealisticLoungeSet,
@@ -246,20 +247,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       accent: '#ffd93b',
     }));
 
-    const memberPages = MEMBERS.filter(
-      (m) => m.photo?.full && !m.photo.full.endsWith('.svg'),
-    ).map((m) => ({
-      id: `member-${m.regNo}`,
-      title: m.name,
-      image: m.photo!.full,
-      caption: m.nickname ? `“${m.nickname}”` : m.regNo,
-      story:
-        m.memory ||
-        `${m.name} (${m.regNo}) — proud classmate of SRKR AI&DS-B (2023–2027).`,
-      subtitle: [m.regNo, m.hometown, m.dreamJob].filter(Boolean).join(' · '),
-      tags: [`Batch-${m.batch}`, m.regNo.slice(-2), 'Classmate', 'SRKR-AIDS-B'].filter(Boolean),
-      accent: '#3ed48c',
-    }));
+    const memberPages = buildAllMemberBookPages();
 
     return [
       {
@@ -414,7 +402,8 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     } else if (activeWall === 'floor') {
       walkCamera.position.set(0, 5.35, -9.2);
     } else {
-      walkCamera.position.set(0, 1.55, 5.6);
+      // Spawn cleanly inside the entrance looking straight into the Grand Hall
+      walkCamera.position.set(0, 1.72, 4.4);
     }
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -685,8 +674,10 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       hangingFromTop = false,
     ) => {
       const member = MEMBERS[slotIndex];
-      const groupPhoto = !member ? GROUP_PHOTOS[slotIndex % Math.max(1, GROUP_PHOTOS.length)] : undefined;
-      const useGroup = Boolean(!member && GROUP_PHOTOS.length > 0 && slotIndex < GROUP_PHOTOS.length);
+      const groupPhoto = !member
+        ? GROUP_PHOTOS[(slotIndex - MEMBERS.length) % Math.max(1, GROUP_PHOTOS.length)]
+        : undefined;
+      const useGroup = Boolean(!member && GROUP_PHOTOS.length > 0);
 
       const accent = PIN_HEX[slotIndex % PIN_HEX.length];
       const label =
@@ -784,77 +775,214 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       targetInfoMap.set(holder, info);
     };
 
-    // 1. Left Wall Memories (22 enlarged frames across 8 cols x 3 rows with wired fairy lights)
-    for (let i = 0; i < 22; i++) {
+    // 1. Left Wall Memories (24 framed portraits across 8 cols x 3 rows)
+    for (let i = 0; i < 24; i++) {
       const col = i % 8;
       const row = Math.floor(i / 8);
-      const z = -5.7 + col * 1.66 + (row % 2 === 0 ? 0.16 : -0.16);
-      const y = 3.45 - row * 1.38 + Math.sin(i * 1.9) * 0.07;
+      const z = -5.7 + col * 1.66 + (row % 2 === 0 ? 0.14 : -0.14);
+      const y = 3.52 - row * 1.24 + Math.sin(i * 1.9) * 0.05;
       const x = -7.3 + (i % 3) * 0.03;
       buildMemoryCardAt(
         i,
         'Left Wall',
         `left-${row}`,
         new THREE.Vector3(x, y, z),
-        new THREE.Euler(0, Math.PI / 2, ((i % 5) - 2) * 0.035),
+        new THREE.Euler(0, Math.PI / 2, ((i % 5) - 2) * 0.03),
       );
     }
 
-    // 2. Right Wall Memories (22 enlarged frames across 8 cols x 3 rows with wired fairy lights)
-    for (let i = 0; i < 22; i++) {
+    // 2. Right Wall Memories (24 framed portraits across 8 cols x 3 rows)
+    for (let i = 0; i < 24; i++) {
       const col = i % 8;
       const row = Math.floor(i / 8);
-      const z = -5.7 + col * 1.66 + (row % 2 === 0 ? -0.16 : 0.16);
-      const y = 3.45 - row * 1.38 + Math.cos(i * 1.7) * 0.07;
+      const z = -5.7 + col * 1.66 + (row % 2 === 0 ? -0.14 : 0.14);
+      const y = 3.52 - row * 1.24 + Math.cos(i * 1.7) * 0.05;
       const x = 7.3 - (i % 3) * 0.03;
       buildMemoryCardAt(
-        22 + i,
+        24 + i,
         'Right Wall',
         `right-${row}`,
         new THREE.Vector3(x, y, z),
-        new THREE.Euler(0, -Math.PI / 2, ((i % 5) - 2) * 0.035),
+        new THREE.Euler(0, -Math.PI / 2, ((i % 5) - 2) * 0.03),
       );
     }
 
-    // 3. Back / Entrance Wall Memories (16 enlarged frames behind you on z = +7.3!)
-    for (let i = 0; i < 16; i++) {
-      const side = i < 8 ? -1 : 1;
-      const idxInSide = i % 8;
+    // 3. Back / Entrance Wall Memories (24 framed memories behind you on z = +7.3)
+    for (let i = 0; i < 24; i++) {
+      const side = i < 12 ? -1 : 1;
+      const idxInSide = i % 12;
       const col = idxInSide % 4;
       const row = Math.floor(idxInSide / 4);
       const x = side * (1.82 + col * 1.46);
-      const y = 3.22 - row * 1.44 + (col % 2 === 0 ? 0.08 : -0.08);
+      const y = 3.52 - row * 1.24 + (col % 2 === 0 ? 0.06 : -0.06);
       buildMemoryCardAt(
-        44 + i,
+        48 + i,
         'Back Wall',
         `back-${side > 0 ? 'pos' : 'neg'}-${row}`,
         new THREE.Vector3(x, y, 7.32),
-        new THREE.Euler(0, Math.PI, ((i % 5) - 2) * 0.035),
+        new THREE.Euler(0, Math.PI, ((i % 5) - 2) * 0.03),
       );
     }
 
-    // 4. Top / Overhead Hanging Memories (12 enlarged frames suspended on draped fairy wires!)
-    for (let i = 0; i < 12; i++) {
-      const gx = (i % 4) - 1.5;
-      const gz = Math.floor(i / 4) - 1;
-      const x = gx * 2.8 + (gz % 2 === 0 ? 0.3 : -0.3);
-      const z = gz * 2.8 + 0.3;
-      const y = 3.55 + (i % 2) * 0.14;
-      const yawToCenter = Math.atan2(-x, -z + 2.5);
-      buildMemoryCardAt(
-        60 + i,
-        'Overhead Canopy',
-        `canopy-${Math.floor(i / 4)}`,
-        new THREE.Vector3(x, y, z),
-        new THREE.Euler(0.45, yawToCenter, ((i % 3) - 1) * 0.05),
-        true,
-      );
-    }
+    // Reusable crisp archival landscape texture builder for Group Photos (ceiling & centerpiece)
+    const makeGroupFrameTexture = (gPhoto?: (typeof GROUP_PHOTOS)[number]): THREE.CanvasTexture => {
+      const c = document.createElement('canvas');
+      c.width = 768;
+      c.height = 512;
+      const ctx = c.getContext('2d')!;
+      const draw = (img?: HTMLImageElement) => {
+        ctx.fillStyle = '#fffdf8';
+        ctx.fillRect(0, 0, 768, 512);
+        ctx.strokeStyle = '#0e0e2c';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(10, 10, 748, 492);
+        if (img) {
+          const pw = 716;
+          const ph = 404;
+          const s = Math.max(pw / img.width, ph / img.height);
+          const dw = img.width * s;
+          const dh = img.height * s;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(26, 24, pw, ph);
+          ctx.clip();
+          ctx.drawImage(img, 26 + (pw - dw) / 2, 24 + (ph - dh) / 2, dw, dh);
+          ctx.restore();
+        } else {
+          ctx.fillStyle = '#fff3b0';
+          ctx.fillRect(26, 24, 716, 404);
+        }
+        ctx.fillStyle = '#0e0e2c';
+        ctx.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(gPhoto?.title || 'SRKR 2027 AIDS-B Group Photo', 384, 464);
+        ctx.fillStyle = '#4b4b63';
+        ctx.font = 'bold 16px monospace';
+        ctx.fillText(
+          gPhoto ? `${gPhoto.event} · ${gPhoto.year}` : 'All Classmates Together',
+          384,
+          490,
+        );
+      };
+      draw();
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.anisotropy = 4;
+      texturesToDispose.push(tex);
+      const src = gPhoto?.full || gPhoto?.thumbnail;
+      if (src) {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => {
+          draw(img);
+          tex.needsUpdate = true;
+        };
+        img.src = src;
+      }
+      return tex;
+    };
 
-    // String draped catenary copper wires across wall rows & overhead canopy
+    // Twin Walnut Ceiling Gallery Beams + All Group Photos Suspended Cleanly Overhead
+    [-3.15, 3.15].forEach((bx) => {
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 11.4), walnutMat);
+      beam.position.set(bx, 4.26, 0);
+      ceilingGroup.add(beam);
+    });
+    const rearBeam = new THREE.Mesh(new THREE.BoxGeometry(6.44, 0.08, 0.14), walnutMat);
+    rearBeam.position.set(0, 4.26, 3.6);
+    ceilingGroup.add(rearBeam);
+
+    const ceilGroupGeo = new THREE.PlaneGeometry(1.26, 0.88);
+    const ceilWoodGeo = new THREE.BoxGeometry(1.34, 0.96, 0.045);
+    const ceilHaloGeo = new THREE.PlaneGeometry(1.48, 1.1);
+    const ceilRodGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.44, 8);
+
+    const zSpots = [-3.8, -1.9, 0.0, 1.9, 3.8];
+    const ceilWireLeft: THREE.Vector3[] = [new THREE.Vector3(-3.15, 4.18, -5.2)];
+    const ceilWireRight: THREE.Vector3[] = [new THREE.Vector3(3.15, 4.18, -5.2)];
+
+    GROUP_PHOTOS.forEach((gPhoto, idx) => {
+      const tex = makeGroupFrameTexture(gPhoto);
+      const isLeftBeam = idx < 5;
+      const isRightBeam = idx >= 5 && idx < 10;
+
+      let px = 0;
+      let pz = 3.6;
+      let ry = Math.PI;
+      if (isLeftBeam) {
+        px = -3.15;
+        pz = zSpots[idx];
+        ry = 0.42;
+      } else if (isRightBeam) {
+        px = 3.15;
+        pz = zSpots[idx - 5];
+        ry = -0.42;
+      } else {
+        const extraIdx = idx - 10;
+        px = extraIdx === 0 ? 0 : (extraIdx % 2 === 1 ? -1.45 : 1.45);
+        pz = 3.6;
+        ry = Math.PI;
+      }
+
+      const holder = new THREE.Group();
+      holder.position.set(px, 3.52, pz);
+      holder.rotation.set(0.24, ry, 0);
+
+      const halo = new THREE.Mesh(ceilHaloGeo, haloMat);
+      halo.position.z = -0.032;
+      halo.visible = false;
+      halo.name = 'highlightHalo';
+
+      const woodBack = new THREE.Mesh(ceilWoodGeo, walnutMat);
+      const faceMat = new THREE.MeshBasicMaterial({ map: tex });
+      const frontPhoto = new THREE.Mesh(ceilGroupGeo, faceMat);
+      frontPhoto.position.z = 0.026;
+      const backPhoto = new THREE.Mesh(ceilGroupGeo, faceMat);
+      backPhoto.position.z = -0.026;
+      backPhoto.rotation.y = Math.PI;
+
+      // Twin slim brass suspension rods anchoring cleanly straight up toward ceiling beam
+      [-0.46, 0.46].forEach((rx) => {
+        const rod = new THREE.Mesh(ceilRodGeo, brassMat);
+        rod.position.set(rx, 0.68, 0);
+        holder.add(rod);
+      });
+
+      const clipBody = new THREE.Mesh(hallClipGeo, hallClipMat);
+      clipBody.position.set(0, 0.52, 0.03);
+      const clipBulb = new THREE.Mesh(hallBulbGeo, hallBulbMat);
+      clipBulb.position.set(0, 0.59, 0.055);
+      const clipGlow = new THREE.Mesh(hallGlowGeo, hallGlowMat);
+      clipGlow.position.set(0, 0.59, 0.055);
+
+      holder.add(halo, woodBack, frontPhoto, backPhoto, clipBody, clipBulb, clipGlow);
+      ceilingGroup.add(holder);
+      interactables.push(holder);
+      targetInfoMap.set(holder, {
+        id: gPhoto.id,
+        kind: 'group',
+        title: gPhoto.title,
+        subtitle: `${gPhoto.event} · ${gPhoto.year}`,
+        badge: 'Ceiling Group Photo',
+        detailLine: gPhoto.caption || 'Click to view full group photo!',
+        thumbnail: gPhoto.thumbnail,
+        lightboxSrc: gPhoto.full,
+        zone: 'Ceiling Gallery',
+      });
+
+      if (isLeftBeam) ceilWireLeft.push(new THREE.Vector3(px, 4.1, pz));
+      else if (isRightBeam) ceilWireRight.push(new THREE.Vector3(px, 4.1, pz));
+    });
+
+    ceilWireLeft.push(new THREE.Vector3(-3.15, 4.18, 5.2));
+    ceilWireRight.push(new THREE.Vector3(3.15, 4.18, 5.2));
+    addHallFairyString(ceilWireLeft, 0.14, 2);
+    addHallFairyString(ceilWireRight, 0.14, 2);
+
+    // String draped catenary copper wires across wall rows
     wallWireRows.forEach((pts, key) => {
       const sorted = [...pts].sort((a, b) =>
-        key.startsWith('back') || key.startsWith('canopy') ? a.x - b.x : a.z - b.z,
+        key.startsWith('back') ? a.x - b.x : a.z - b.z,
       );
       if (key.startsWith('left') || key.startsWith('right')) {
         const wallX = sorted[0]?.x ?? 0;
@@ -862,18 +990,11 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         const lastY = sorted[sorted.length - 1]?.y ?? 2.5;
         sorted.unshift(new THREE.Vector3(wallX, firstY + 0.25, -7.1));
         sorted.push(new THREE.Vector3(wallX, lastY + 0.25, 7.1));
-      } else if (key.startsWith('canopy')) {
-        const first = sorted[0];
-        const last = sorted[sorted.length - 1];
-        if (first && last) {
-          sorted.unshift(new THREE.Vector3(-7.3, 4.28, first.z));
-          sorted.push(new THREE.Vector3(7.3, 4.28, last.z));
-        }
       }
-      addHallFairyString(sorted, 0.14, key.startsWith('canopy') ? 3 : 2);
+      addHallFairyString(sorted, 0.14, 2);
     });
 
-    // ==================== CENTRE BACK WALL: SPLIT STAIRCASE + MEMORY STORE + 2 CRs ====================
+    // ==================== CENTRE BACK WALL: SPLIT STAIRCASE + GROUP PHOTO BETWEEN 2 CRs + STORE ====================
     const leftCab = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.9, 1.4), walnutMat);
     leftCab.position.set(-3.45, 1.45, -6.8);
     scene.add(leftCab);
@@ -882,8 +1003,13 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     rightCab.position.set(3.45, 1.45, -6.8);
     scene.add(rightCab);
 
-    // Two Enlarged CR Portrait Frames flanking Memory Store doorway
-    [-2.15, 2.15].forEach((cx, idx) => {
+    // Architectural upper arch header wall behind CRs & featured center Group Photo
+    const centerArchPanel = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.25, 0.16), wallCreamMat);
+    centerArchPanel.position.set(0, 3.28, -6.14);
+    scene.add(centerArchPanel);
+
+    // Two Enlarged CR Portrait Frames flanking the centerpiece Group Photo & Store doorway
+    [-2.35, 2.35].forEach((cx, idx) => {
       const cr = CLASS_REPRESENTATIVES[idx];
       const tex = makePolaroidTexture(
         cr?.name || `CR ${idx + 1}`,
@@ -894,22 +1020,22 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       texturesToDispose.push(tex);
 
       const holder = new THREE.Group();
-      holder.position.set(cx, 1.75, -6.06);
-      const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.62, 1.92), haloMat);
+      holder.position.set(cx, 1.72, -6.04);
+      const halo = new THREE.Mesh(new THREE.PlaneGeometry(1.56, 1.84), haloMat);
       halo.position.z = -0.02;
       halo.visible = false;
       halo.name = 'highlightHalo';
       holder.add(halo);
 
-      const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.44, 1.74), new THREE.MeshBasicMaterial({ map: tex }));
+      const frame = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.66), new THREE.MeshBasicMaterial({ map: tex }));
       holder.add(frame);
 
       const clipBody = new THREE.Mesh(hallClipGeo, hallClipMat);
-      clipBody.position.set(0, 0.9, 0.035);
+      clipBody.position.set(0, 0.86, 0.035);
       const clipBulb = new THREE.Mesh(hallBulbGeo, hallBulbMat);
-      clipBulb.position.set(0, 0.99, 0.065);
+      clipBulb.position.set(0, 0.95, 0.065);
       const clipGlow = new THREE.Mesh(hallGlowGeo, hallGlowMat);
-      clipGlow.position.set(0, 0.99, 0.065);
+      clipGlow.position.set(0, 0.95, 0.065);
       holder.add(clipBody, clipBulb, clipGlow);
 
       scene.add(holder);
@@ -926,26 +1052,63 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       });
     });
 
-    // Draped warm fairy-light arch above the Memory Store & CR portraits
+    // Featured Wide Class Group Photo centered directly between CR 1 and CR 2!
+    const heroGroupPhoto = GROUP_PHOTOS[0];
+    const heroGroupTex = makeGroupFrameTexture(heroGroupPhoto);
+
+    const groupFrameHolder = new THREE.Group();
+    groupFrameHolder.position.set(0, 3.24, -6.02);
+    const groupHalo = new THREE.Mesh(new THREE.PlaneGeometry(2.48, 1.66), haloMat);
+    groupHalo.position.z = -0.02;
+    groupHalo.visible = false;
+    groupHalo.name = 'highlightHalo';
+    const groupWoodBack = new THREE.Mesh(new THREE.BoxGeometry(2.34, 1.54, 0.06), walnutMat);
+    const groupPhotoPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.2, 1.42),
+      new THREE.MeshBasicMaterial({ map: heroGroupTex }),
+    );
+    groupPhotoPlane.position.z = 0.036;
+    const gClipBody = new THREE.Mesh(hallClipGeo, hallClipMat);
+    gClipBody.position.set(0, 0.82, 0.045);
+    const gClipBulb = new THREE.Mesh(hallBulbGeo, hallBulbMat);
+    gClipBulb.position.set(0, 0.91, 0.075);
+    const gClipGlow = new THREE.Mesh(hallGlowGeo, hallGlowMat);
+    gClipGlow.position.set(0, 0.91, 0.075);
+    groupFrameHolder.add(groupHalo, groupWoodBack, groupPhotoPlane, gClipBody, gClipBulb, gClipGlow);
+    scene.add(groupFrameHolder);
+    interactables.push(groupFrameHolder);
+    targetInfoMap.set(groupFrameHolder, {
+      id: heroGroupPhoto?.id || 'hall-featured-group',
+      kind: 'group',
+      title: heroGroupPhoto?.title || 'SRKR AIDS-B Group Photo',
+      subtitle: heroGroupPhoto ? `${heroGroupPhoto.event} · ${heroGroupPhoto.year}` : '2023–2027',
+      badge: 'Group Photo',
+      detailLine: heroGroupPhoto?.caption || 'Click to view our class group photo full screen!',
+      thumbnail: heroGroupPhoto?.thumbnail,
+      lightboxSrc: heroGroupPhoto?.full,
+      zone: 'Centerpiece between CRs',
+    });
+
+    // Draped warm fairy-light arch cleanly spanning above CRs and center Group Photo
     addHallFairyString(
       [
-        new THREE.Vector3(-4.2, 3.05, -6.02),
-        new THREE.Vector3(-2.15, 2.74, -6.0),
-        new THREE.Vector3(0, 2.86, -6.02),
-        new THREE.Vector3(2.15, 2.74, -6.0),
-        new THREE.Vector3(4.2, 3.05, -6.02),
+        new THREE.Vector3(-4.2, 3.92, -6.0),
+        new THREE.Vector3(-2.35, 3.35, -6.0),
+        new THREE.Vector3(0, 4.18, -5.98),
+        new THREE.Vector3(2.35, 3.35, -6.0),
+        new THREE.Vector3(4.2, 3.92, -6.0),
       ],
-      0.16,
+      0.14,
       3,
     );
 
     const storeSignTex = makePlaqueTexture('MEMORY STORE →', 'Friends & Photos', '#ffd93b');
     texturesToDispose.push(storeSignTex);
     const storeSign = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.1, 0.56),
+      new THREE.PlaneGeometry(1.78, 0.44),
       new THREE.MeshBasicMaterial({ map: storeSignTex }),
     );
-    storeSign.position.set(0, 2.45, -6.08);
+    storeSign.position.set(0, 2.16, -6.02);
     scene.add(storeSign);
     interactables.push(storeSign);
     targetInfoMap.set(storeSign, {
@@ -958,14 +1121,76 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       route: '/store',
     });
 
-    const storePassageFloor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.2, 3.2), floorTileMat);
-    storePassageFloor.position.set(0, -0.1, -8.5);
+    const storePassageFloor = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.2, 4.4), floorTileMat);
+    storePassageFloor.position.set(0, -0.1, -8.2);
     storePassageFloor.receiveShadow = true;
     scene.add(storePassageFloor);
+
+    // Seal the Ground Floor Back Wall behind Split Staircase (leaving Upper Balcony/Corridor x=-2.9..2.9, y>=3.6 open!)
+    const hallBackWallOuterL = new THREE.Mesh(new THREE.BoxGeometry(4.7, 4.5, 0.28), wallCreamMat);
+    hallBackWallOuterL.position.set(-5.25, 2.25, -7.65);
+    const hallBackWallOuterR = new THREE.Mesh(new THREE.BoxGeometry(4.7, 4.5, 0.28), wallCreamMat);
+    hallBackWallOuterR.position.set(5.25, 2.25, -7.65);
+    const hallBackWallMidL = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.48, 0.28), wallCreamMat);
+    hallBackWallMidL.position.set(-2.15, 1.74, -7.65);
+    const hallBackWallMidR = new THREE.Mesh(new THREE.BoxGeometry(1.5, 3.48, 0.28), wallCreamMat);
+    hallBackWallMidR.position.set(2.15, 1.74, -7.65);
+    const hallBackWallLintel = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.86, 0.28), wallCreamMat);
+    hallBackWallLintel.position.set(0, 3.05, -7.65);
+
+    const storeAlcoveLeft = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.9, 4.4), wallCreamMat);
+    storeAlcoveLeft.position.set(-1.45, 1.45, -8.2);
+    const storeAlcoveRight = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.9, 4.4), wallCreamMat);
+    storeAlcoveRight.position.set(1.45, 1.45, -8.2);
+    const storeAlcoveCeiling = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.2, 4.4), wallCreamMat);
+    storeAlcoveCeiling.position.set(0, 2.95, -8.2);
+
+    // Enclosed Store Entrance Double Door Backdrop at end of vestibule (clickable!)
+    const storeEndWall = new THREE.Mesh(new THREE.BoxGeometry(3.1, 3.0, 0.25), wallCreamMat);
+    storeEndWall.position.set(0, 1.5, -10.35);
+    const storeDoorFrame = new THREE.Mesh(new THREE.BoxGeometry(2.0, 2.45, 0.14), walnutMat);
+    storeDoorFrame.position.set(0, 1.22, -10.18);
+    const storeDoorGlass = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.66, 2.15),
+      new THREE.MeshStandardMaterial({
+        color: '#2d241c',
+        emissive: '#ffd275',
+        emissiveIntensity: 0.45,
+        roughness: 0.22,
+      }),
+    );
+    storeDoorGlass.position.set(0, 1.24, -10.09);
+    const storeVestibuleLight = new THREE.PointLight('#ffe09e', 1.2, 8);
+    storeVestibuleLight.position.set(0, 2.55, -8.5);
+    scene.add(
+      hallBackWallOuterL,
+      hallBackWallOuterR,
+      hallBackWallMidL,
+      hallBackWallMidR,
+      hallBackWallLintel,
+      storeAlcoveLeft,
+      storeAlcoveRight,
+      storeAlcoveCeiling,
+      storeEndWall,
+      storeDoorFrame,
+      storeDoorGlass,
+      storeVestibuleLight,
+    );
+    interactables.push(storeDoorGlass);
+    targetInfoMap.set(storeDoorGlass, {
+      id: 'store-door-inner',
+      kind: 'store',
+      title: 'Ground Floor Memory Store',
+      subtitle: 'All Friends · Group & Other Photos',
+      badge: 'Enter Room',
+      detailLine: 'Click to step into the Memory Store room!',
+      route: '/store',
+    });
+
     const storePlantL = buildBotanicalPlant(0.95);
-    storePlantL.position.set(-1.1, 0, -7.25);
+    storePlantL.position.set(-1.05, 0, -7.25);
     const storePlantR = buildBotanicalPlant(0.95);
-    storePlantR.position.set(1.1, 0, -7.25);
+    storePlantR.position.set(1.05, 0, -7.25);
     scene.add(storePlantL, storePlantR);
 
     const stairStepGeo = new THREE.BoxGeometry(0.6, 0.36, 1.3);
@@ -977,10 +1202,27 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         const y = 0.18 + s * 0.36;
         stepMesh.position.set(x, y, -6.5);
         flight.add(stepMesh);
+
+        // Grounded vertical wooden banister post every other step (no floating black rod!)
+        if (s % 2 === 0 || s === 9) {
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.62, 0.06), walnutMat);
+          post.position.set(x, y + 0.48, -5.92);
+          flight.add(post);
+        }
       }
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.08, 0.08), inkMat);
-      rail.position.set(isLeft ? -4.1 : 4.1, 2.65, -5.85);
-      rail.rotation.z = isLeft ? 0.62 : -0.62;
+      // Seated handrail aligned flush atop the banister posts
+      const startX = isLeft ? -6.4 : 6.4;
+      const endX = isLeft ? -1.9 : 1.9;
+      const startY = 0.18 + 0.78;
+      const endY = 0.18 + 9 * 0.36 + 0.78;
+      const railCurve = new THREE.LineCurve3(
+        new THREE.Vector3(startX, startY, -5.92),
+        new THREE.Vector3(endX, endY, -5.92),
+      );
+      const rail = new THREE.Mesh(
+        new THREE.TubeGeometry(railCurve, 8, 0.042, 8, false),
+        walnutMat,
+      );
       flight.add(rail);
 
       scene.add(flight);
@@ -1439,11 +1681,20 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     }
   };
 
+  const isFullViewportMode = activeWall === 'center' || activeWall === 'floor';
+
   return (
-    <section aria-label="Interactive Three.js 3D House" className="relative w-full border-b-[3px] border-[#0e0e2c] bg-[#fff8ec]">
-      {/* Top Bar: Clean Room List + Navigation on First Floor, or Walk/Orbit/Plan + Wall Nav in Hall */}
+    <section
+      aria-label="Interactive Three.js 3D House"
+      className={`relative flex w-full flex-col bg-[#fff8ec] ${
+        isFullViewportMode
+          ? 'h-[calc(100dvh-58px)] overflow-hidden'
+          : 'border-b-[3px] border-[#0e0e2c]'
+      }`}
+    >
+      {/* Top Bar: Clean Room List + Navigation on First Floor, or Walk + Wall Nav in Hall */}
       {isFloorMode ? (
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#0e0e2c]/15 px-3 py-2 sm:px-5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0e0e2c] bg-[#ffd93b] px-3 py-1 text-xs font-extrabold text-[#0e0e2c]">
               <DoorOpen className="h-3.5 w-3.5" />
@@ -1477,7 +1728,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
           </button>
         </div>
       ) : (
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
+        <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#0e0e2c]/15 px-3 py-2 sm:px-5">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0e0e2c] bg-[#3ed48c] px-3.5 py-1 text-xs font-extrabold text-[#0e0e2c]">
               <Eye className="h-3.5 w-3.5" />
@@ -1550,9 +1801,19 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         </div>
       )}
 
-      {/* Three.js WebGL 3D Viewport */}
-      <div className="relative mx-auto max-w-7xl px-4 pb-5 sm:px-6">
-        <div className="ink-card relative h-[min(64dvh,480px)] w-full overflow-hidden rounded-3xl sm:h-[580px] max-sm:landscape:h-[78dvh]">
+      {/* Three.js WebGL 3D Viewport — full-bleed responsive sizing on desktop & mobile */}
+      <div
+        className={`relative w-full ${
+          isFullViewportMode ? 'flex-1 min-h-0' : 'px-3 pb-4 pt-2 sm:px-5'
+        }`}
+      >
+        <div
+          className={`relative w-full overflow-hidden ${
+            isFullViewportMode
+              ? 'h-full'
+              : 'ink-card h-[min(62dvh,540px)] min-h-[340px] rounded-2xl'
+          }`}
+        >
           <div ref={mountRef} className="h-full w-full touch-none select-none cursor-grab active:cursor-grabbing" />
 
           {/* Subtle follow-touch thumbstick rendered on touch/mobile screens only */}

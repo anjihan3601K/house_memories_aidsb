@@ -242,19 +242,15 @@ export function createPlasterTextures(
     return (s - 1) / 2147483646;
   };
 
-  for (let i = 0; i < 950; i++) {
+  for (let i = 0; i < 1800; i++) {
     const x = r() * size;
     const y = r() * size;
-    const rad = 1 + r() * 3.5;
-    cCtx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.14)' : 'rgba(120,108,90,0.06)';
-    cCtx.beginPath();
-    cCtx.arc(x, y, rad, 0, Math.PI * 2);
-    cCtx.fill();
+    const w = 1 + r() * 1.5;
+    cCtx.fillStyle = r() > 0.5 ? 'rgba(255,255,255,0.045)' : 'rgba(120,108,90,0.025)';
+    cCtx.fillRect(x, y, w, w);
 
-    bCtx.fillStyle = r() > 0.5 ? 'rgba(210,210,210,0.22)' : 'rgba(80,80,80,0.22)';
-    bCtx.beginPath();
-    bCtx.arc(x, y, rad, 0, Math.PI * 2);
-    bCtx.fill();
+    bCtx.fillStyle = r() > 0.5 ? 'rgba(170,170,170,0.14)' : 'rgba(105,105,105,0.14)';
+    bCtx.fillRect(x, y, w, w);
   }
 
   const wrap = (canvas: HTMLCanvasElement, isColor: boolean) => {

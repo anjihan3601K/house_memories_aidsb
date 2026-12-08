@@ -3,7 +3,6 @@ import * as THREE from 'three';
 import { BookOpen, Eye, Maximize2, Minimize2, Sparkles } from 'lucide-react';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { MobileMovePad } from '@/components/common/MobileMovePad';
-import { MEMBERS } from '@/data/members';
 import { GROUP_PHOTOS } from '@/data/groupPhotos';
 import {
   MemoryBookReaderModal,
@@ -11,6 +10,7 @@ import {
   type MemoryBookData,
 } from './MemoryBookReaderModal';
 import {
+  buildAllMemberBookPages,
   buildBrassChandelier,
   buildInteractiveBookshelf,
   buildRealisticLoungeSet,
@@ -382,25 +382,7 @@ export function Room3DGallery({
         tags: ['GroupAlbum', g.event, g.year, 'SRKR'].filter(Boolean),
         accent: '#ffd93b',
       })),
-      ...MEMBERS.filter((m) => m.photo?.full && !m.photo.full.endsWith('.svg'))
-        .slice(0, 14)
-        .map((m) => ({
-          id: `member-${m.regNo}`,
-          title: m.name,
-          image: m.photo!.full,
-          caption: m.nickname ? `“${m.nickname}”` : m.regNo,
-          story:
-            m.memory ||
-            `${m.name} (${m.regNo}) — proud member of SRKR AI&DS-B (2023–2027).`,
-          subtitle: [m.regNo, m.hometown, m.dreamJob].filter(Boolean).join(' · '),
-          tags: [
-            `Batch-${m.batch}`,
-            m.regNo.slice(-2),
-            m.hometown || 'SRKR-AIDS-B',
-            'Classmate',
-          ].filter(Boolean),
-          accent: '#3ed48c',
-        })),
+      ...buildAllMemberBookPages(),
     ];
 
     return [
@@ -1375,7 +1357,7 @@ export function Room3DGallery({
       {/* 3D Canvas Viewport */}
       {expanded && (
           <div
-            className="relative h-[min(60dvh,420px)] w-full touch-none select-none sm:h-[500px] max-sm:landscape:h-[78dvh]"
+            className="relative h-[calc(100dvh-215px)] min-h-[360px] max-h-[760px] w-full touch-none select-none max-sm:landscape:h-[82dvh]"
             style={{
               cursor:
                 inspected?.kind === 'book' || inspected?.photo ? 'pointer' : 'grab',

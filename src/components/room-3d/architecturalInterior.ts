@@ -1,6 +1,39 @@
 import * as THREE from 'three';
 import { createHardwoodTextures } from '@/lib/pbrTextures';
-import type { MemoryBookData } from './MemoryBookReaderModal';
+import { MEMBERS } from '@/data/members';
+import type { BookMemoryPage, MemoryBookData } from './MemoryBookReaderModal';
+
+/**
+ * Builds book spread entries for every single classmate (all 71 members, including
+ * roll numbers whose photo portraits are still awaiting upload).
+ */
+export function buildAllMemberBookPages(): BookMemoryPage[] {
+  return MEMBERS.map((m) => {
+    const rawPhoto = m.photo?.full || m.photo?.thumbnail;
+    const isMissing = !rawPhoto || rawPhoto.endsWith('.svg');
+    return {
+      id: `member-${m.regNo}`,
+      title: m.name,
+      image: isMissing ? undefined : rawPhoto,
+      isMissingPhoto: isMissing,
+      regNo: m.regNo,
+      caption: m.nickname ? `“${m.nickname}”` : `${m.name} (${m.regNo})`,
+      story:
+        m.memory ||
+        (isMissing
+          ? `${m.name} (${m.regNo}) — proud member of SRKR AI&DS-B (2023–2027). Photo will be added soon!`
+          : `${m.name} (${m.regNo}) — proud classmate of SRKR AI&DS-B (2023–2027).`),
+      subtitle: [m.regNo, m.hometown, m.dreamJob].filter(Boolean).join(' · '),
+      tags: [
+        `Batch-${m.batch}`,
+        m.regNo.slice(-2),
+        isMissing ? 'Photo-Pending' : 'Portrait',
+        'SRKR-AIDS-B',
+      ].filter(Boolean),
+      accent: isMissing ? '#ffd93b' : '#3ed48c',
+    };
+  });
+}
 
 export interface BookAnimState {
   pivot: THREE.Group;

@@ -204,13 +204,26 @@ export function OutsideVilla3D({ isLit, isEntering, reducedMotion }: OutsideVill
     headerAboveDoor.castShadow = true;
     groundFloor.add(headerAboveDoor);
 
-    // Interior glowing floor & backdrop inside entrance
-    const innerGlowPlane = new THREE.Mesh(
-      new THREE.PlaneGeometry(2.4, 2.5),
-      new THREE.MeshBasicMaterial({ color: 0xffe896 }),
+    // Interior foyer backdrop & tiled threshold (no flat cream void inside doorway)
+    const foyerFloor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.06, 4.6), stoneMat);
+    foyerFloor.position.set(0, 0.03, 0.2);
+    foyerFloor.receiveShadow = true;
+    const innerFoyerBack = new THREE.Mesh(
+      new THREE.PlaneGeometry(2.4, 2.55),
+      woodDoorMat,
     );
-    innerGlowPlane.position.set(0, 1.25, -1.5);
-    groundFloor.add(innerGlowPlane);
+    innerFoyerBack.position.set(0, 1.28, -2.15);
+    const foyerWarmTrim = new THREE.Mesh(
+      new THREE.PlaneGeometry(1.5, 1.85),
+      new THREE.MeshStandardMaterial({
+        color: '#2e2218',
+        emissive: '#ffb84d',
+        emissiveIntensity: 0.42,
+        roughness: 0.4,
+      }),
+    );
+    foyerWarmTrim.position.set(0, 1.32, -2.12);
+    groundFloor.add(foyerFloor, innerFoyerBack, foyerWarmTrim);
 
     // Tall Left & Right Architectural Windows with Mullion Grids
     const addWindow = (w: number, h: number, x: number, y: number, z: number, ry = 0) => {

@@ -10,11 +10,14 @@ import {
   X,
 } from 'lucide-react';
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
+import { InitialsAvatar } from '@/components/common/InitialsAvatar';
 
 export interface BookMemoryPage {
   id: string;
   title: string;
   image?: string;
+  isMissingPhoto?: boolean;
+  regNo?: string;
   caption?: string;
   story: string;
   subtitle?: string;
@@ -74,24 +77,45 @@ function LeftPhotoPage({
 
       <div className="relative my-auto flex flex-col items-center">
         <div className="relative w-full overflow-hidden rounded-xl border-[2.5px] border-[#0e0e2c] bg-[#f6ecd7] p-2 shadow-[0_6px_0_0_#c9b58e]">
-          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[#0e0e2c]/30 bg-[#fff8ec]">
-            {page.image ? (
+          <div className="relative aspect-[4/3] w-full overflow-hidden rounded-lg border border-[#0e0e2c]/30 bg-[#f7efe0]">
+            {page.image && !page.isMissingPhoto ? (
               <ProgressiveImage
+                key={page.image}
                 src={page.image}
                 alt={page.title}
                 width={640}
                 height={480}
+                priority
                 fallbackName={page.title}
                 fallbackSeed={page.id}
-                className="h-full w-full object-cover"
+                imgClassName="h-full w-full object-contain bg-[#f5ebd6]"
+                className="h-full w-full"
               />
+            ) : page.isMissingPhoto ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 bg-[#fff3b0]/45 p-4 text-center">
+                <div className="h-20 w-20 overflow-hidden rounded-2xl border-2 border-[#0e0e2c] shadow-[0_4px_0_0_#0e0e2c]">
+                  <InitialsAvatar
+                    name={page.title}
+                    seed={page.regNo || page.id}
+                    className="h-full w-full text-xl"
+                  />
+                </div>
+                {page.regNo && (
+                  <span className="rounded-full border border-[#0e0e2c] bg-white px-2.5 py-0.5 font-mono text-[11px] font-extrabold text-[#0e0e2c]">
+                    {page.regNo}
+                  </span>
+                )}
+                <span className="text-[11px] font-bold text-[#4b4b63]">
+                  Portrait pending upload
+                </span>
+              </div>
             ) : (
               <div className="grid h-full w-full place-items-center bg-[#fff3b0]/50 p-6 text-center">
                 <Bookmark className="h-8 w-8 text-[#4b4b63]" />
               </div>
             )}
 
-            {onZoomImage && page.image && (
+            {onZoomImage && page.image && !page.isMissingPhoto && (
               <button
                 type="button"
                 onClick={() => onZoomImage(page.id)}

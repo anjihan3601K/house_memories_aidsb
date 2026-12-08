@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { InitialsAvatar } from './InitialsAvatar';
 
 interface ProgressiveImageProps {
@@ -19,13 +19,24 @@ export function ProgressiveImage({
   width = 400,
   height = 500,
   className = '',
-  imgClassName = 'w-full h-full object-cover',
+  imgClassName = 'w-full h-full object-cover object-[50%_16%]',
   priority = false,
   fallbackName,
   fallbackSeed,
 }: ProgressiveImageProps) {
   const [loaded, setLoaded] = useState(false);
   const [errored, setErrored] = useState(false);
+  const imgRef = useRef<HTMLImageElement>(null);
+
+  useEffect(() => {
+    setErrored(false);
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [src]);
 
   if (!src || errored) {
     if (fallbackName) {
@@ -49,14 +60,15 @@ export function ProgressiveImage({
   }
 
   return (
-    <div className={`relative overflow-hidden bg-[#133540] ${className}`}>
+    <div className={`relative overflow-hidden bg-[#f5ebd6] ${className}`}>
       {!loaded && (
         <div
           aria-hidden="true"
-          className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#194452] via-[#12333e] to-[#234d5b]"
+          className="absolute inset-0 animate-pulse bg-gradient-to-br from-[#efe2c4] via-[#f7efe0] to-[#e6d5b2]"
         />
       )}
       <img
+        ref={imgRef}
         src={src}
         alt={alt}
         width={width}
@@ -65,7 +77,7 @@ export function ProgressiveImage({
         decoding="async"
         onLoad={() => setLoaded(true)}
         onError={() => setErrored(true)}
-        className={`${imgClassName} transition-opacity duration-500 ${
+        className={`${imgClassName} transition-opacity duration-300 ${
           loaded ? 'opacity-100' : 'opacity-0'
         }`}
       />
