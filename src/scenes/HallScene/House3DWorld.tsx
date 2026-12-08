@@ -7,8 +7,11 @@ import {
   ArrowLeft,
   ArrowRight,
   ArrowUp,
+  BookOpen,
   DoorOpen,
   Eye,
+  Map as MapIcon,
+  X,
 } from 'lucide-react';
 import { MEMBERS } from '@/data/members';
 import { GROUP_PHOTOS } from '@/data/groupPhotos';
@@ -229,6 +232,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const [playerMini, setPlayerMini] = useState({ x: 0, z: 3.5, yaw: 0, floor: 0 });
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
   const [openBook, setOpenBook] = useState<MemoryBookData | null>(null);
+  const [showMinimap, setShowMinimap] = useState(true);
   const isModalOpenRef = useRef(false);
   isModalOpenRef.current = Boolean(openBook || lightboxIndex !== null);
   const [showDoorWelcome, setShowDoorWelcome] = useState(activeWall === 'center');
@@ -426,8 +430,8 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     hallLamp.position.set(0, 3.3, 0);
     scene.add(hallLamp);
 
-    const corridorLamp = new THREE.PointLight(0xffd93b, 1.8, 22);
-    corridorLamp.position.set(0, 6.4, -15);
+    const corridorLamp = new THREE.PointLight(0xffe6bc, 1.65, 22);
+    corridorLamp.position.set(0, 6.4, -14.0);
     scene.add(corridorLamp);
 
     const texturesToDispose: THREE.Texture[] = [];
@@ -542,10 +546,16 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     hallBookshelf.rotation.y = -0.72;
     scene.add(hallBookshelf);
 
-    let hallPickingBookIdx: number | null = null;
-    let hallPickingElapsed = 0;
+    const allShelfBookAnims: {
+      pivot: THREE.Group;
+      coverPivot: THREE.Group;
+      basePos: THREE.Vector3;
+      baseRot: THREE.Euler;
+      bookSlot: number;
+    }[] = [];
 
     hallBookAnims.forEach((b, idx) => {
+      allShelfBookAnims.push({ ...b, bookSlot: idx });
       const bk = hallBooksRef.current[idx];
       interactables.push(b.pivot);
       targetInfoMap.set(b.pivot, {
@@ -1248,31 +1258,104 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     balconyRail.position.set(0, 4.45, -6.05);
     scene.add(balconyRail);
 
-    // ==================== FIRST FLOOR HOSTEL CORRIDOR ====================
+    // ==================== FIRST FLOOR REALISTIC HOSTEL CORRIDOR ====================
     const corridorGroup = new THREE.Group();
     corridorGroup.position.set(0, 3.6, 0);
     scene.add(corridorGroup);
 
-    const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.2, 17.5), corrTileMat);
-    corrFloor.position.set(0, -0.1, -17);
+    const corrFloor = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.2, 18.2), corrTileMat);
+    corrFloor.position.set(0, -0.1, -16.65);
     corrFloor.receiveShadow = true;
     corridorGroup.add(corrFloor);
 
-    const corrCeiling = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.2, 17.5), wallCreamMat);
-    corrCeiling.position.set(0, 3.8, -17);
+    // Woven runner carpet centered down the corridor leaving marble porcelain tile edges visible
+    const corrRug = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.024, 16.4), rugMat);
+    corrRug.position.set(0, 0.014, -16.5);
+    corrRug.receiveShadow = true;
+    corridorGroup.add(corrRug);
+
+    const corrCeiling = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.2, 18.4), wallCreamMat);
+    corrCeiling.position.set(0, 3.8, -16.55);
     ceilingGroup.add(corrCeiling);
 
-    const corrLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.8, 17.5), wallCreamMat);
-    corrLeftWall.position.set(-2.9, 1.9, -17);
+    const corrLeftWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.8, 18.4), wallCreamMat);
+    corrLeftWall.position.set(-2.9, 1.9, -16.55);
     corridorGroup.add(corrLeftWall);
 
-    const corrRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.8, 17.5), wallCreamMat);
-    corrRightWall.position.set(2.9, 1.9, -17);
+    const corrRightWall = new THREE.Mesh(new THREE.BoxGeometry(0.25, 3.8, 18.4), wallCreamMat);
+    corrRightWall.position.set(2.9, 1.9, -16.55);
     corridorGroup.add(corrRightWall);
 
     const corrEndWall = new THREE.Mesh(new THREE.BoxGeometry(5.8, 3.8, 0.25), wallCreamMat);
     corrEndWall.position.set(0, 1.9, -25.6);
     corridorGroup.add(corrEndWall);
+
+    // Baseboard skirting, chair-rail trim & walnut pilasters between corridor bays
+    [
+      { w: 0.08, h: 0.14, d: 18.0, x: -2.76, y: 0.07, z: -16.6, mat: trimCreamMat },
+      { w: 0.08, h: 0.14, d: 18.0, x: 2.76, y: 0.07, z: -16.6, mat: trimCreamMat },
+      { w: 5.5, h: 0.14, d: 0.08, x: 0, y: 0.07, z: -25.44, mat: trimCreamMat },
+      { w: 0.05, h: 0.06, d: 18.0, x: -2.75, y: 1.05, z: -16.6, mat: walnutMat },
+      { w: 0.05, h: 0.06, d: 18.0, x: 2.75, y: 1.05, z: -16.6, mat: walnutMat },
+    ].forEach((m) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(m.w, m.h, m.d), m.mat);
+      mesh.position.set(m.x, m.y, m.z);
+      corridorGroup.add(mesh);
+    });
+
+    [-9.0, -14.0, -19.0, -24.0].forEach((pz) => {
+      [-2.74, 2.74].forEach((px) => {
+        const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.08, 3.7, 0.16), walnutMat);
+        pilaster.position.set(px, 1.85, pz);
+        corridorGroup.add(pilaster);
+      });
+    });
+
+    // Overhead warm brass chandeliers & secondary corridor lamp along First Floor ceiling
+    [-12.6, -20.5].forEach((cz) => {
+      const ch = buildBrassChandelier(brassMat);
+      ch.position.set(0, 7.3, cz);
+      ceilingGroup.add(ch);
+    });
+    const corridorEndLamp = new THREE.PointLight(0xffdfb0, 1.45, 16);
+    corridorEndLamp.position.set(0, 6.4, -22.5);
+    scene.add(corridorEndLamp);
+
+    // Interactive First Floor Bookshelf & Botanical Palms at end of Hostel Corridor
+    const { group: floorBookshelf, bookAnims: floorBookAnims } = buildInteractiveBookshelf(
+      hallBooksRef.current,
+      texturesToDispose,
+      haloMat,
+      brassMat,
+    );
+    floorBookshelf.position.set(0, 0, -24.85);
+    floorBookshelf.rotation.y = 0;
+    corridorGroup.add(floorBookshelf);
+
+    floorBookAnims.forEach((b, idx) => {
+      allShelfBookAnims.push({ ...b, bookSlot: idx });
+      const bk = hallBooksRef.current[idx];
+      interactables.push(b.pivot);
+      targetInfoMap.set(b.pivot, {
+        id: `floor-${bk.id}`,
+        kind: 'book',
+        title: `${bk.volumeLabel} · ${bk.title}`,
+        subtitle: `${bk.pages.length} memory spreads`,
+        badge: 'Memory Book',
+        detailLine: 'Tap or click book to pick up & read memories',
+        zone: 'First Floor Shelf',
+        book: bk,
+      });
+    });
+
+    [-2.05, 2.05].forEach((px) => {
+      const palm = buildBotanicalPlant(1.0);
+      palm.position.set(px, 0, -24.85);
+      corridorGroup.add(palm);
+    });
+
+    let hallPickingBookIdx: number | null = null;
+    let hallPickingElapsed = 0;
 
     const doorConfigs = FIRST_FLOOR_ROOMS.map((room, idx) => {
       const isLeft = idx < 3;
@@ -1286,30 +1369,64 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     });
 
     const animatedDoors: { pivot: THREE.Group; zPos: number; isLeft: boolean }[] = [];
+    const darkTimberMat = new THREE.MeshStandardMaterial({ color: 0x3b2112, roughness: 0.46 });
 
     doorConfigs.forEach(({ room, roomNumber, isLeft, zPos }) => {
       const doorX = isLeft ? -2.74 : 2.74;
+      const inwardSign = isLeft ? 1 : -1;
 
+      // Architectural walnut architrave / door casing embedded cleanly into wall
+      const casingTop = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.12, 1.54), walnutMat);
+      casingTop.position.set(doorX, 2.42, zPos);
+      const casingL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.46, 0.1), walnutMat);
+      casingL.position.set(doorX, 1.23, zPos - 0.72);
+      const casingR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.46, 0.1), walnutMat);
+      casingR.position.set(doorX, 1.23, zPos + 0.72);
+      corridorGroup.add(casingTop, casingL, casingR);
+
+      // Framed room number nameplate above lintel
       const plateTex = makePlaqueTexture(`${roomNumber} · ${room.title}`, room.subtitle, room.accent);
       texturesToDispose.push(plateTex);
+      const plaqueFrame = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 1.78), walnutMat);
+      plaqueFrame.position.set(doorX, 2.86, zPos);
       const plateMesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.75, 0.48),
+        new THREE.PlaneGeometry(1.66, 0.44),
         new THREE.MeshBasicMaterial({ map: plateTex }),
       );
-      plateMesh.position.set(doorX, 2.75, zPos);
+      plateMesh.position.set(doorX + inwardSign * 0.036, 2.86, zPos);
       plateMesh.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
-      corridorGroup.add(plateMesh);
+      corridorGroup.add(plaqueFrame, plateMesh);
 
       const pivot = new THREE.Group();
       pivot.position.set(doorX, 0, zPos - 0.65);
-      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.1, 2.35, 1.3), walnutMat);
-      doorMesh.position.set(0, 1.18, 0.65);
-      const doorAccentStrip = new THREE.Mesh(
-        new THREE.BoxGeometry(0.12, 0.55, 0.9),
-        new THREE.MeshStandardMaterial({ color: room.accent, emissive: room.accent, emissiveIntensity: 0.25 }),
+
+      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.34, 1.3), walnutMat);
+      doorMesh.position.set(0, 1.17, 0.65);
+
+      // Recessed architectural inset panels & frosted warm transom light
+      const lowerPanel = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.78, 0.88), darkTimberMat);
+      lowerPanel.position.set(0, 0.56, 0.65);
+      const upperFrame = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.86, 0.88), darkTimberMat);
+      upperFrame.position.set(0, 1.62, 0.65);
+      const glassInsert = new THREE.Mesh(
+        new THREE.BoxGeometry(0.108, 0.68, 0.7),
+        new THREE.MeshStandardMaterial({
+          color: '#fdf6e4',
+          emissive: room.accent,
+          emissiveIntensity: 0.16,
+          roughness: 0.25,
+          metalness: 0.08,
+        }),
       );
-      doorAccentStrip.position.set(0, 1.75, 0.65);
-      pivot.add(doorMesh, doorAccentStrip);
+      glassInsert.position.set(0, 1.62, 0.65);
+
+      // Brushed brass door handle & escutcheon plate
+      const handlePlate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.2, 0.05), brassMat);
+      handlePlate.position.set(0, 1.04, 1.16);
+      const handleLever = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.035, 0.12), brassMat);
+      handleLever.position.set(inwardSign * 0.03, 1.07, 1.12);
+
+      pivot.add(doorMesh, lowerPanel, upperFrame, glassInsert, handlePlate, handleLever);
       corridorGroup.add(pivot);
       animatedDoors.push({ pivot, zPos, isLeft });
 
@@ -1332,6 +1449,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     let pitch = activeWall === 'center' ? -0.34 : 0;
     let isDraggingLook = false;
     let pointerDownPos = { x: 0, y: 0 };
+    let pointerDownType = 'mouse';
     let lastPointerPos = { x: 0, y: 0 };
     let movedDuringDrag = false;
     const keys = new Set<string>();
@@ -1363,6 +1481,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     const onPointerDown = (e: PointerEvent) => {
       isDraggingLook = true;
       movedDuringDrag = false;
+      pointerDownType = e.pointerType || 'mouse';
       pointerDownPos = { x: e.clientX, y: e.clientY };
       lastPointerPos = { x: e.clientX, y: e.clientY };
     };
@@ -1380,10 +1499,13 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         const stepX = e.clientX - lastPointerPos.x;
         const stepY = e.clientY - lastPointerPos.y;
         lastPointerPos = { x: e.clientX, y: e.clientY };
-        if (Math.abs(totalDx) > 4 || Math.abs(totalDy) > 4) movedDuringDrag = true;
-        yaw += stepX * 0.0046;
-        pitch = Math.max(-0.6, Math.min(0.85, pitch - stepY * 0.0038));
-        cameraGoalRef.current = null;
+        const dragSlop = (e.pointerType || pointerDownType) === 'touch' ? 14 : 5;
+        if (Math.hypot(totalDx, totalDy) > dragSlop) {
+          movedDuringDrag = true;
+          yaw += stepX * 0.0046;
+          pitch = Math.max(-0.6, Math.min(0.85, pitch - stepY * 0.0038));
+          cameraGoalRef.current = null;
+        }
       }
 
       raycaster.setFromCamera(pointerNdc, getActiveCamera());
@@ -1425,7 +1547,8 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     };
 
     const onPointerUp = (e: PointerEvent) => {
-      const wasClick = !movedDuringDrag && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < 8;
+      const tapSlop = (e.pointerType || pointerDownType) === 'touch' ? 16 : 8;
+      const wasClick = !movedDuringDrag && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < tapSlop;
       isDraggingLook = false;
       if (!wasClick) return;
 
@@ -1446,8 +1569,11 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       }
 
       if (!hitTarget) {
-        // Follow-touch walk: tap anywhere on floor/rug to glide smoothly toward that spot
-        const floorHits = raycaster.intersectObjects([hallFloor, hallRug, corrFloor], false);
+        // Follow-touch walk: tap anywhere on floor/rug/corridor to glide smoothly toward that spot
+        const floorHits = raycaster.intersectObjects(
+          [hallFloor, hallRug, corrFloor, corrRug, balconyFloor],
+          false,
+        );
         if (floorHits.length > 0) {
           const targetPt = floorHits[0].point;
           const isUpperFloor = walkCamera.position.y > 3.5;
@@ -1455,7 +1581,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
             ? Math.max(-2.1, Math.min(2.1, targetPt.x))
             : Math.max(-6.0, Math.min(6.0, targetPt.x));
           const clampedZ = isUpperFloor
-            ? Math.max(-24.2, Math.min(-6.8, targetPt.z))
+            ? Math.max(-23.5, Math.min(-6.8, targetPt.z))
             : Math.max(-7.2, Math.min(5.9, targetPt.z));
           cameraGoalRef.current = {
             pos: new THREE.Vector3(clampedX, walkCamera.position.y, clampedZ),
@@ -1472,7 +1598,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       setInspected(info);
 
       if (info.kind === 'book' && info.book) {
-        const pickedIdx = hallBookAnims.findIndex((b) => b.pivot === hitTarget);
+        const pickedIdx = allShelfBookAnims.findIndex((b) => b.pivot === hitTarget);
         if (pickedIdx >= 0 && hallPickingBookIdx === null) {
           if (reducedMotion) {
             setOpenBook(info.book);
@@ -1562,7 +1688,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
 
           if (walkCamera.position.y > 3.5) {
             walkCamera.position.x = Math.max(-2.1, Math.min(2.1, walkCamera.position.x));
-            walkCamera.position.z = Math.max(-24.5, Math.min(-6.8, walkCamera.position.z));
+            walkCamera.position.z = Math.max(-23.5, Math.min(-6.8, walkCamera.position.z));
           } else {
             walkCamera.position.x = Math.max(-6.2, Math.min(6.2, walkCamera.position.x));
             walkCamera.position.z = Math.max(-7.6, Math.min(6.2, walkCamera.position.z));
@@ -1583,8 +1709,8 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         d.pivot.rotation.y += (targetRot - d.pivot.rotation.y) * 0.1;
       });
 
-      // Animate Grand Hall shelf book pick-up motion
-      hallBookAnims.forEach((b, idx) => {
+      // Animate Hall & First Floor shelf book pick-up motion
+      allShelfBookAnims.forEach((b, idx) => {
         if (hallPickingBookIdx === idx) {
           hallPickingElapsed += dt;
           const t = Math.min(1, hallPickingElapsed / 0.42);
@@ -1603,7 +1729,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
           b.pivot.scale.setScalar(1 + ease * 0.28);
 
           if (t >= 1) {
-            const bookToOpen = hallBooksRef.current[idx];
+            const bookToOpen = hallBooksRef.current[b.bookSlot];
             hallPickingBookIdx = null;
             hallPickingElapsed = 0;
             b.pivot.position.copy(b.basePos);
@@ -1694,11 +1820,11 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     >
       {/* Top Bar: Clean Room List + Navigation on First Floor, or Walk + Wall Nav in Hall */}
       {isFloorMode ? (
-        <div className="flex w-full shrink-0 flex-wrap items-center justify-between gap-1.5 border-b-2 border-[#0e0e2c]/15 px-3 py-2 sm:px-5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-[#0e0e2c] bg-[#ffd93b] px-3 py-1 text-xs font-extrabold text-[#0e0e2c]">
+        <div className="flex w-full shrink-0 items-center justify-between gap-2 border-b-2 border-[#0e0e2c]/15 px-3 py-2 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border-2 border-[#0e0e2c] bg-[#ffd93b] px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c] sm:px-3 sm:text-xs">
               <DoorOpen className="h-3.5 w-3.5" />
-              First Floor · Hostel Corridor
+              First Floor
             </span>
             {FIRST_FLOOR_ROOMS.map((room, idx) => (
               <button
@@ -1706,12 +1832,27 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
                 type="button"
                 onClick={() => triggerOpenRoom(room.route)}
                 onMouseEnter={() => prefetchRoute(room.route)}
-                className="ink-pill rounded-full px-3 py-1 text-xs font-extrabold text-[#0e0e2c]"
+                className="ink-pill touch-manipulation shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c] sm:px-3 sm:text-xs"
                 style={{ backgroundColor: room.accent }}
               >
                 10{idx + 1} · {room.title}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => {
+                playSfx('cameraMove');
+                cameraGoalRef.current = {
+                  pos: new THREE.Vector3(0, 5.35, -22.2),
+                  yaw: 0,
+                  pitch: -0.06,
+                  active: true,
+                };
+              }}
+              className="ink-pill touch-manipulation shrink-0 rounded-full bg-[#ffd93b] px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c] sm:px-3 sm:text-xs"
+            >
+              Bookshelf
+            </button>
           </div>
 
           <button
@@ -1721,10 +1862,10 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
               navigate('/hall');
             }}
             onMouseEnter={() => prefetchRoute('/hall')}
-            className="ink-pill inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-1.5 text-xs font-extrabold text-[#0e0e2c]"
+            className="ink-pill touch-manipulation inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c] sm:gap-1.5 sm:px-4 sm:py-1.5 sm:text-xs"
           >
             <ArrowDown className="h-3.5 w-3.5" />
-            Go Downstairs to Hall
+            <span className="hidden sm:inline">Go Downstairs to</span> Hall
           </button>
         </div>
       ) : (
@@ -1822,6 +1963,21 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
             className="absolute bottom-20 left-3 z-20 sm:bottom-16"
           />
 
+          {/* Quick-Open Shelf Memory Books Bar (effortless one-tap access on mobile & desktop in Hall & First Floor) */}
+          <div className="absolute left-3 top-3 z-20 flex flex-wrap items-center gap-1.5">
+            {hallBooks.map((bk) => (
+              <button
+                key={bk.id}
+                type="button"
+                onClick={() => setOpenBook(bk)}
+                className="ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
+              >
+                <BookOpen className="h-3.5 w-3.5" style={{ color: bk.coverColor }} />
+                <span>{bk.volumeLabel}</span>
+              </button>
+            ))}
+          </div>
+
           {/* Brief Door-Open Entry Animation Banner (fades out automatically after 3.2s) */}
           {showDoorWelcome && (
             <div className="pointer-events-none absolute inset-x-4 top-5 z-20 flex justify-center animate-bounce">
@@ -1833,24 +1989,53 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
             </div>
           )}
 
-          {/* Corner Live Minimap */}
-          <div
-            aria-label="Live 3D Minimap"
-            className="ink-card pointer-events-none absolute right-3 top-3 hidden w-36 rounded-2xl bg-[#fff8ec]/95 p-2.5 sm:block"
-          >
-            <div className="mb-1 flex items-center justify-between text-[10px] font-extrabold uppercase text-[#0e0e2c]">
-              <span>Minimap</span>
-              <span className="rounded bg-[#ffd93b] px-1">{playerMini.floor === 1 ? '1F' : 'GF'}</span>
+          {/* Corner Live Minimap (dismissible via cross mark) */}
+          {showMinimap ? (
+            <div
+              aria-label="Live 3D Minimap"
+              className="ink-card pointer-events-auto absolute right-3 top-3 z-20 hidden w-36 rounded-2xl bg-[#fff8ec]/95 p-2.5 sm:block"
+            >
+              <div className="mb-1 flex items-center justify-between gap-1 text-[10px] font-extrabold uppercase text-[#0e0e2c]">
+                <span>Minimap</span>
+                <div className="flex items-center gap-1">
+                  <span className="rounded bg-[#ffd93b] px-1">
+                    {playerMini.floor === 1 ? '1F' : 'GF'}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowMinimap(false)}
+                    aria-label="Remove minimap"
+                    title="Hide minimap"
+                    className="inline-flex h-4 w-4 items-center justify-center rounded-full border border-[#0e0e2c] bg-white text-[#0e0e2c] transition-colors hover:bg-[#ff86b8]"
+                  >
+                    <X className="h-2.5 w-2.5" strokeWidth={3} />
+                  </button>
+                </div>
+              </div>
+              <svg
+                viewBox="-9 -26 18 35"
+                className="pointer-events-none h-28 w-full rounded border border-[#0e0e2c]/30 bg-white"
+              >
+                <rect x="-7.5" y="-7.5" width="15" height="15" fill="#fff8ec" stroke="#0e0e2c" strokeWidth="0.6" />
+                <rect x="-2.9" y="-25.5" width="5.8" height="18" fill="#dce8ff" stroke="#0e0e2c" strokeWidth="0.6" />
+                <circle cx={playerMini.x} cy={playerMini.z} r="0.9" fill="#3ed48c" stroke="#0e0e2c" strokeWidth="0.4" />
+              </svg>
+              <div className="pointer-events-none mt-1 text-[9px] font-bold text-[#4b4b63]">
+                WASD / Drag to look around
+              </div>
             </div>
-            <svg viewBox="-9 -26 18 35" className="h-28 w-full rounded border border-[#0e0e2c]/30 bg-white">
-              <rect x="-7.5" y="-7.5" width="15" height="15" fill="#fff8ec" stroke="#0e0e2c" strokeWidth="0.6" />
-              <rect x="-2.9" y="-25.5" width="5.8" height="18" fill="#dce8ff" stroke="#0e0e2c" strokeWidth="0.6" />
-              <circle cx={playerMini.x} cy={playerMini.z} r="0.9" fill="#3ed48c" stroke="#0e0e2c" strokeWidth="0.4" />
-            </svg>
-            <div className="mt-1 text-[9px] font-bold text-[#4b4b63]">
-              WASD / Drag to look around
-            </div>
-          </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setShowMinimap(true)}
+              aria-label="Show minimap"
+              title="Show minimap"
+              className="ink-pill absolute right-3 top-3 z-20 hidden items-center gap-1 rounded-full bg-[#fff8ec]/90 px-2.5 py-1 text-[10px] font-extrabold text-[#0e0e2c] sm:inline-flex"
+            >
+              <MapIcon className="h-3 w-3" />
+              <span>Map</span>
+            </button>
+          )}
 
           {/* Cursor-Anchored Floating Detail Popup (Opens immediately on hover over any memory!) */}
           {inspected && hoverScreenPos && (

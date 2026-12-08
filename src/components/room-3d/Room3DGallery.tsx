@@ -981,6 +981,7 @@ export function Room3DGallery({
     let pitch = -0.02;
     let isDraggingLook = false;
     let pointerDownPos = { x: 0, y: 0 };
+    let pointerDownType = 'mouse';
     let lastPointerPos = { x: 0, y: 0 };
     let movedDuringDrag = false;
     const keys = new Set<string>();
@@ -1015,6 +1016,7 @@ export function Room3DGallery({
     const onPointerDown = (e: PointerEvent) => {
       isDraggingLook = true;
       movedDuringDrag = false;
+      pointerDownType = e.pointerType || 'mouse';
       pointerDownPos = { x: e.clientX, y: e.clientY };
       lastPointerPos = { x: e.clientX, y: e.clientY };
     };
@@ -1032,10 +1034,13 @@ export function Room3DGallery({
         const stepX = e.clientX - lastPointerPos.x;
         const stepY = e.clientY - lastPointerPos.y;
         lastPointerPos = { x: e.clientX, y: e.clientY };
-        if (Math.abs(totalDx) > 4 || Math.abs(totalDy) > 4) movedDuringDrag = true;
-        yaw += stepX * 0.0048;
-        pitch = Math.max(-0.55, Math.min(0.68, pitch - stepY * 0.004));
-        cameraGoalRef.current = null;
+        const dragSlop = (e.pointerType || pointerDownType) === 'touch' ? 14 : 5;
+        if (Math.hypot(totalDx, totalDy) > dragSlop) {
+          movedDuringDrag = true;
+          yaw += stepX * 0.0048;
+          pitch = Math.max(-0.55, Math.min(0.68, pitch - stepY * 0.004));
+          cameraGoalRef.current = null;
+        }
       }
 
       raycaster.setFromCamera(pointerNdc, camera);
@@ -1077,8 +1082,9 @@ export function Room3DGallery({
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      const tapSlop = (e.pointerType || pointerDownType) === 'touch' ? 16 : 8;
       const wasClick =
-        !movedDuringDrag && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < 8;
+        !movedDuringDrag && Math.hypot(e.clientX - pointerDownPos.x, e.clientY - pointerDownPos.y) < tapSlop;
       isDraggingLook = false;
       if (!wasClick) return;
 
@@ -1377,7 +1383,7 @@ export function Room3DGallery({
                   key={bk.id}
                   type="button"
                   onClick={() => setOpenBook(bk)}
-                  className="ink-pill inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
+                  className="ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
                 >
                   <BookOpen className="h-3.5 w-3.5" style={{ color: bk.coverColor }} />
                   <span>{bk.volumeLabel}</span>
