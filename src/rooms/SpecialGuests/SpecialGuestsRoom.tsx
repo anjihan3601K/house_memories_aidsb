@@ -69,6 +69,7 @@ export default function SpecialGuestsRoom() {
           roomTitle="Special Guests"
           roomSubtitle="Red Carpet Stage"
           accentColor="#ff8a3d"
+          layout="card"
           photos={lightboxItems.map((item) => ({
             id: item.id,
             src: item.src,

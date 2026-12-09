@@ -8,6 +8,10 @@ import { EmptyState } from '@/components/common/EmptyState';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { ScrapbookSticker } from '@/components/common/ScrapbookStickers';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
+import {
+  SharedGroupMemoriesSection,
+  toGroupLightboxItems,
+} from '@/components/room-3d/SharedGroupMemoriesSection';
 import { useAudio } from '@/hooks/useAudio';
 
 const SECTIONS: {
@@ -38,7 +42,7 @@ export default function ExamsRoom() {
 
   const photosOnly = useMemo(() => filtered.filter((m) => Boolean(m.photo?.full)), [filtered]);
 
-  const lightboxItems: LightboxItem[] = useMemo(
+  const roomPhotoItems: LightboxItem[] = useMemo(
     () =>
       photosOnly.map((m) => ({
         id: m.id,
@@ -50,8 +54,32 @@ export default function ExamsRoom() {
     [photosOnly],
   );
 
+  const lightboxItems: LightboxItem[] = useMemo(
+    () => [...roomPhotoItems, ...toGroupLightboxItems()],
+    [roomPhotoItems],
+  );
+
   return (
     <main className="hall-wall min-h-[calc(100vh-57px)] pb-16">
+      <Room3DGallery
+        roomKey="exams"
+        roomNumber="102"
+        roomTitle="Exams & Late Nights"
+        roomSubtitle="Study Room"
+        accentColor="#ffd93b"
+        photos={roomPhotoItems.map((item) => ({
+          id: item.id,
+          src: item.src,
+          title: item.title || 'Exam Memory',
+          caption: item.caption,
+          meta: item.meta,
+        }))}
+        onOpenLightbox={(id) => {
+          const idx = lightboxItems.findIndex((x) => x.id === id);
+          if (idx >= 0) setLightboxIndex(idx);
+        }}
+      />
+
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -132,25 +160,6 @@ export default function ExamsRoom() {
           })}
         </div>
 
-        <Room3DGallery
-          roomKey="exams"
-          roomNumber="102"
-          roomTitle="Exams & Late Nights"
-          roomSubtitle="Study Room"
-          accentColor="#ffd93b"
-          photos={lightboxItems.map((item) => ({
-            id: item.id,
-            src: item.src,
-            title: item.title || 'Exam Memory',
-            caption: item.caption,
-            meta: item.meta,
-          }))}
-          onOpenLightbox={(id) => {
-            const idx = lightboxItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
-
         {EXAM_MEMORIES.length === 0 ? (
           <EmptyState
             icon={<BookOpen className="h-6 w-6" />}
@@ -226,6 +235,13 @@ export default function ExamsRoom() {
             })}
           </div>
         )}
+        <SharedGroupMemoriesSection
+          accentColor="#ffd93b"
+          onSelectPhoto={(id) => {
+            const idx = lightboxItems.findIndex((x) => x.id === id);
+            if (idx >= 0) setLightboxIndex(idx);
+          }}
+        />
       </div>
 
       <Lightbox

@@ -15,8 +15,12 @@ import {
 } from 'lucide-react';
 import { MEMBERS } from '@/data/members';
 import { GROUP_PHOTOS } from '@/data/groupPhotos';
+import { SIGNATURE_DAY_ENTRIES } from '@/data/signatureDay';
 import { CLASS_REPRESENTATIVES } from '@/data/crs';
 import { FIRST_FLOOR_ROOMS } from '@/data/rooms';
+
+const HALL_GROUP_PHOTOS = GROUP_PHOTOS.filter((g) => g.event !== 'Signature Day');
+const HALL_BATCH_PHOTOS = SIGNATURE_DAY_ENTRIES.filter((s) => s.id.startsWith('sig-day-series-'));
 import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { MobileMovePad } from '@/components/common/MobileMovePad';
@@ -30,6 +34,7 @@ import {
   buildInteractiveBookshelf,
   buildRealisticLoungeSet,
 } from '@/components/room-3d/architecturalInterior';
+import { normalizeMemorySrc } from '@/components/room-3d/SharedGroupMemoriesSection';
 import {
   buildBotanicalPlant,
   createHardwoodTextures,
@@ -238,9 +243,16 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   const [showDoorWelcome, setShowDoorWelcome] = useState(activeWall === 'center');
 
   const hallBooks = useMemo<[MemoryBookData, MemoryBookData]>(() => {
-    const groupPages = GROUP_PHOTOS.map((g, idx) => ({
+    const seenBookSrcs = new Set<string>();
+    const groupPages = HALL_GROUP_PHOTOS.filter((g) => {
+      const k = normalizeMemorySrc(g.full || g.thumbnail);
+      if (k && seenBookSrcs.has(k)) return false;
+      if (k) seenBookSrcs.add(k);
+      return true;
+    }).map((g, idx) => ({
       id: g.id,
       title: g.title,
+      chapter: 'Group Photos',
       image: g.full,
       caption: g.caption,
       story:
@@ -251,6 +263,21 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       accent: '#ffd93b',
     }));
 
+    const batchPages = HALL_BATCH_PHOTOS.map((b, idx) => ({
+      id: b.id,
+      title: b.name,
+      chapter: 'Batches',
+      image: b.photo?.full || b.photo?.thumbnail,
+      caption: b.note || 'AIDS-B Batch Series Memory',
+      story:
+        b.note ||
+        `${b.name} — Signature Day 2K23–27 batch squad memory from SRKR AIDS-B.`,
+      subtitle: `Batch Series · Plate #${idx + 1}`,
+      tags: ['Batches', 'Series', 'SignatureDay', 'SRKR-AIDS-B'],
+      accent: '#3ed48c',
+    }));
+
+    const combinedBook1Pages = [...groupPages, ...batchPages];
     const memberPages = buildAllMemberBookPages();
 
     return [
@@ -258,11 +285,20 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         id: 'hall-group-book',
         volumeLabel: 'Book I',
         title: 'House Memory Chronicle',
-        subtitle: 'Group Photos & Events',
+        subtitle: 'Group Photos & Batches',
         coverColor: '#253370',
         spineColor: '#19224d',
         accentHex: '#d4af37',
-        pages: groupPages.length > 0 ? groupPages : memberPages.slice(0, 6),
+        chapters: [
+          { id: 'groups', label: 'Group Photos', startIndex: 0, count: groupPages.length },
+          {
+            id: 'batches',
+            label: 'Batches',
+            startIndex: groupPages.length,
+            count: batchPages.length,
+          },
+        ],
+        pages: combinedBook1Pages.length > 0 ? combinedBook1Pages : memberPages.slice(0, 6),
       },
       {
         id: 'hall-class-book',
@@ -308,14 +344,22 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
   }, [isFloorMode, setRoomAudio]);
 
   const lightboxItems: LightboxItem[] = useMemo(
-    () =>
-      GROUP_PHOTOS.map((p) => ({
+    () => [
+      ...HALL_GROUP_PHOTOS.map((p) => ({
         id: p.id,
         src: p.full,
         title: p.title,
         caption: p.caption,
         meta: [p.event, p.year].filter(Boolean).join(' · '),
       })),
+      ...HALL_BATCH_PHOTOS.filter((b) => Boolean(b.photo?.full)).map((b) => ({
+        id: b.id,
+        src: b.photo!.full,
+        title: b.name,
+        caption: b.note,
+        meta: 'Batches · Signature Day 2K23–27',
+      })),
+    ],
     [],
   );
 
@@ -685,9 +729,9 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     ) => {
       const member = MEMBERS[slotIndex];
       const groupPhoto = !member
-        ? GROUP_PHOTOS[(slotIndex - MEMBERS.length) % Math.max(1, GROUP_PHOTOS.length)]
+        ? HALL_GROUP_PHOTOS[(slotIndex - MEMBERS.length) % Math.max(1, HALL_GROUP_PHOTOS.length)]
         : undefined;
-      const useGroup = Boolean(!member && GROUP_PHOTOS.length > 0);
+      const useGroup = Boolean(!member && HALL_GROUP_PHOTOS.length > 0);
 
       const accent = PIN_HEX[slotIndex % PIN_HEX.length];
       const label =
@@ -892,47 +936,36 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       return tex;
     };
 
-    // Twin Walnut Ceiling Gallery Beams + All Group Photos Suspended Cleanly Overhead
-    [-3.15, 3.15].forEach((bx) => {
+    // Multi-Beam Walnut Ceiling Gallery Beams + All Group Photos Suspended Cleanly Overhead
+    const beamXs = [-3.95, -1.75, 1.75, 3.95];
+    beamXs.forEach((bx) => {
       const beam = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 11.4), walnutMat);
       beam.position.set(bx, 4.26, 0);
       ceilingGroup.add(beam);
     });
-    const rearBeam = new THREE.Mesh(new THREE.BoxGeometry(6.44, 0.08, 0.14), walnutMat);
-    rearBeam.position.set(0, 4.26, 3.6);
+    const rearBeam = new THREE.Mesh(new THREE.BoxGeometry(8.04, 0.08, 0.14), walnutMat);
+    rearBeam.position.set(0, 4.26, 4.8);
     ceilingGroup.add(rearBeam);
 
-    const ceilGroupGeo = new THREE.PlaneGeometry(1.26, 0.88);
-    const ceilWoodGeo = new THREE.BoxGeometry(1.34, 0.96, 0.045);
-    const ceilHaloGeo = new THREE.PlaneGeometry(1.48, 1.1);
+    const ceilGroupGeo = new THREE.PlaneGeometry(1.18, 0.82);
+    const ceilWoodGeo = new THREE.BoxGeometry(1.26, 0.9, 0.045);
+    const ceilHaloGeo = new THREE.PlaneGeometry(1.4, 1.04);
     const ceilRodGeo = new THREE.CylinderGeometry(0.012, 0.012, 0.44, 8);
 
-    const zSpots = [-3.8, -1.9, 0.0, 1.9, 3.8];
-    const ceilWireLeft: THREE.Vector3[] = [new THREE.Vector3(-3.15, 4.18, -5.2)];
-    const ceilWireRight: THREE.Vector3[] = [new THREE.Vector3(3.15, 4.18, -5.2)];
+    const perBeamCount = Math.max(1, Math.ceil(HALL_GROUP_PHOTOS.length / beamXs.length));
+    const ceilWireLeft: THREE.Vector3[] = [new THREE.Vector3(-3.95, 4.18, -5.2)];
+    const ceilWireRight: THREE.Vector3[] = [new THREE.Vector3(3.95, 4.18, -5.2)];
 
-    GROUP_PHOTOS.forEach((gPhoto, idx) => {
+    HALL_GROUP_PHOTOS.forEach((gPhoto, idx) => {
       const tex = makeGroupFrameTexture(gPhoto);
-      const isLeftBeam = idx < 5;
-      const isRightBeam = idx >= 5 && idx < 10;
-
-      let px = 0;
-      let pz = 3.6;
-      let ry = Math.PI;
-      if (isLeftBeam) {
-        px = -3.15;
-        pz = zSpots[idx];
-        ry = 0.42;
-      } else if (isRightBeam) {
-        px = 3.15;
-        pz = zSpots[idx - 5];
-        ry = -0.42;
-      } else {
-        const extraIdx = idx - 10;
-        px = extraIdx === 0 ? 0 : (extraIdx % 2 === 1 ? -1.45 : 1.45);
-        pz = 3.6;
-        ry = Math.PI;
-      }
+      const beamIdx = idx % beamXs.length;
+      const slotOnBeam = Math.floor(idx / beamXs.length);
+      const px = beamXs[beamIdx];
+      const pz =
+        perBeamCount === 1
+          ? 0
+          : -4.2 + (slotOnBeam / Math.max(1, perBeamCount - 1)) * 8.4;
+      const ry = px < 0 ? 0.36 : -0.36;
 
       const holder = new THREE.Group();
       holder.position.set(px, 3.52, pz);
@@ -952,7 +985,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
       backPhoto.rotation.y = Math.PI;
 
       // Twin slim brass suspension rods anchoring cleanly straight up toward ceiling beam
-      [-0.46, 0.46].forEach((rx) => {
+      [-0.44, 0.44].forEach((rx) => {
         const rod = new THREE.Mesh(ceilRodGeo, brassMat);
         rod.position.set(rx, 0.68, 0);
         holder.add(rod);
@@ -980,12 +1013,12 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         zone: 'Ceiling Gallery',
       });
 
-      if (isLeftBeam) ceilWireLeft.push(new THREE.Vector3(px, 4.1, pz));
-      else if (isRightBeam) ceilWireRight.push(new THREE.Vector3(px, 4.1, pz));
+      if (beamIdx === 0) ceilWireLeft.push(new THREE.Vector3(px, 4.1, pz));
+      else if (beamIdx === beamXs.length - 1) ceilWireRight.push(new THREE.Vector3(px, 4.1, pz));
     });
 
-    ceilWireLeft.push(new THREE.Vector3(-3.15, 4.18, 5.2));
-    ceilWireRight.push(new THREE.Vector3(3.15, 4.18, 5.2));
+    ceilWireLeft.push(new THREE.Vector3(-3.95, 4.18, 5.2));
+    ceilWireRight.push(new THREE.Vector3(3.95, 4.18, 5.2));
     addHallFairyString(ceilWireLeft, 0.14, 2);
     addHallFairyString(ceilWireRight, 0.14, 2);
 
@@ -1063,7 +1096,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
     });
 
     // Featured Wide Class Group Photo centered directly between CR 1 and CR 2!
-    const heroGroupPhoto = GROUP_PHOTOS[0];
+    const heroGroupPhoto = HALL_GROUP_PHOTOS[0];
     const heroGroupTex = makeGroupFrameTexture(heroGroupPhoto);
 
     const groupFrameHolder = new THREE.Group();

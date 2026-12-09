@@ -8,6 +8,10 @@ import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScrapbookSticker } from '@/components/common/ScrapbookStickers';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
+import {
+  SharedGroupMemoriesSection,
+  toGroupLightboxItems,
+} from '@/components/room-3d/SharedGroupMemoriesSection';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { useAudio } from '@/hooks/useAudio';
 
@@ -29,7 +33,7 @@ export default function HeroesRoom() {
     setRoomAudio('heroes');
   }, [setRoomAudio]);
 
-  const lightboxItems: LightboxItem[] = useMemo(
+  const roomPhotoItems: LightboxItem[] = useMemo(
     () =>
       HEROES.filter((h) => Boolean(h.photo)).map((h) => ({
         id: h.id,
@@ -41,6 +45,11 @@ export default function HeroesRoom() {
     [],
   );
 
+  const lightboxItems: LightboxItem[] = useMemo(
+    () => [...roomPhotoItems, ...toGroupLightboxItems()],
+    [roomPhotoItems],
+  );
+
   const filteredHeroes = useMemo(() => {
     if (selectedCategory === 'ALL') return HEROES;
     return HEROES.filter((h) => h.category === selectedCategory);
@@ -48,6 +57,25 @@ export default function HeroesRoom() {
 
   return (
     <main className="hall-wall min-h-[calc(100vh-57px)] pb-16">
+      <Room3DGallery
+        roomKey="heroes"
+        roomNumber="105"
+        roomTitle="Class Heroes"
+        roomSubtitle="Trophy Room"
+        accentColor="#3ed48c"
+        photos={roomPhotoItems.map((item) => ({
+          id: item.id,
+          src: item.src,
+          title: item.title || 'Class Hero',
+          caption: item.caption,
+          meta: item.meta,
+        }))}
+        onOpenLightbox={(id) => {
+          const idx = lightboxItems.findIndex((x) => x.id === id);
+          if (idx >= 0) setLightboxIndex(idx);
+        }}
+      />
+
       <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 space-y-8">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -89,25 +117,6 @@ export default function HeroesRoom() {
             <ScrapbookSticker kind="graduation-cap" className="h-10 w-10" />
           </div>
         </div>
-
-        <Room3DGallery
-          roomKey="heroes"
-          roomNumber="105"
-          roomTitle="Class Heroes"
-          roomSubtitle="Trophy Room"
-          accentColor="#3ed48c"
-          photos={lightboxItems.map((item) => ({
-            id: item.id,
-            src: item.src,
-            title: item.title || 'Class Hero',
-            caption: item.caption,
-            meta: item.meta,
-          }))}
-          onOpenLightbox={(id) => {
-            const idx = lightboxItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
 
         <div className="flex flex-wrap gap-2" role="tablist" aria-label="Filter hero categories">
           <button
@@ -192,6 +201,13 @@ export default function HeroesRoom() {
             ))}
           </div>
         )}
+        <SharedGroupMemoriesSection
+          accentColor="#3ed48c"
+          onSelectPhoto={(id) => {
+            const idx = lightboxItems.findIndex((x) => x.id === id);
+            if (idx >= 0) setLightboxIndex(idx);
+          }}
+        />
       </div>
 
       <Lightbox

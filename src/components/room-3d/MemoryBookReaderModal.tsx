@@ -15,6 +15,7 @@ import { InitialsAvatar } from '@/components/common/InitialsAvatar';
 export interface BookMemoryPage {
   id: string;
   title: string;
+  chapter?: string;
   image?: string;
   isMissingPhoto?: boolean;
   regNo?: string;
@@ -25,6 +26,13 @@ export interface BookMemoryPage {
   accent?: string;
 }
 
+export interface BookChapterTab {
+  id: string;
+  label: string;
+  startIndex: number;
+  count: number;
+}
+
 export interface MemoryBookData {
   id: string;
   volumeLabel: string;
@@ -33,6 +41,7 @@ export interface MemoryBookData {
   coverColor: string;
   spineColor: string;
   accentHex: string;
+  chapters?: BookChapterTab[];
   pages: BookMemoryPage[];
 }
 
@@ -169,7 +178,7 @@ function RightNotesPage({
         <div className="flex items-center justify-between gap-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-[#7a6443]">
           <span className="inline-flex items-center gap-1">
             <Bookmark className="h-3 w-3" />
-            Memory Notes
+            {page.chapter ? `Chapter · ${page.chapter}` : 'Memory Notes'}
           </span>
           <span className="font-mono">P.{String(pageNum).padStart(2, '0')}</span>
         </div>
@@ -356,6 +365,33 @@ export function MemoryBookReaderModal({
               <span>Close Book</span>
             </button>
           </div>
+
+          {book.chapters && book.chapters.length > 0 && (
+            <div className="mb-1.5 flex shrink-0 flex-wrap items-center gap-1.5 px-0.5 sm:mb-2 sm:px-1">
+              <span className="rounded-full border border-[#0e0e2c] bg-[#fff8ec]/95 px-2.5 py-0.5 font-mono text-[10px] font-extrabold uppercase tracking-wider text-[#0e0e2c]">
+                Chapters
+              </span>
+              {book.chapters.map((ch) => {
+                const isActive =
+                  activeIdx >= ch.startIndex && activeIdx < ch.startIndex + ch.count;
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    onClick={() => goTo(ch.startIndex)}
+                    className={`ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c] ${
+                      isActive ? 'bg-[#ffd93b]' : 'bg-white'
+                    }`}
+                  >
+                    <span>{ch.label}</span>
+                    <span className="rounded-full bg-[#0e0e2c]/10 px-1.5 py-0.2 font-mono text-[10px]">
+                      {ch.count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {/* Hardcover Leather Outer Frame */}
           <div

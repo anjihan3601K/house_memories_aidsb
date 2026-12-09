@@ -16,6 +16,10 @@ import { ProgressiveImage } from '@/components/common/ProgressiveImage';
 import { EmptyState } from '@/components/common/EmptyState';
 import { ScrapbookSticker } from '@/components/common/ScrapbookStickers';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
+import {
+  SharedGroupMemoriesSection,
+  toGroupLightboxItems,
+} from '@/components/room-3d/SharedGroupMemoriesSection';
 import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { useAudio } from '@/hooks/useAudio';
 import { useMascot } from '@/hooks/useMascot';
@@ -73,7 +77,7 @@ export default function TerraceRoom() {
   const [noMemoryAlert, setNoMemoryAlert] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const terraceLightboxItems: LightboxItem[] = useMemo(() => [], []);
+  const terraceLightboxItems: LightboxItem[] = useMemo(() => toGroupLightboxItems(), []);
 
   useEffect(() => {
     setRoomAudio('terrace');
@@ -184,6 +188,19 @@ export default function TerraceRoom() {
 
   return (
     <main className="relative min-h-[calc(100vh-57px)] overflow-hidden bg-gradient-to-b from-[#1e1638] via-[#4a2b4d] to-[#fff8ec] pb-16">
+      <Room3DGallery
+        roomKey="terrace"
+        roomNumber="106"
+        roomTitle="The Terrace"
+        roomSubtitle="Open-Air Night Sky"
+        accentColor="#b892ff"
+        photos={[]}
+        onOpenLightbox={(id) => {
+          const idx = terraceLightboxItems.findIndex((x) => x.id === id);
+          if (idx >= 0) setLightboxIndex(idx);
+        }}
+      />
+
       {/* Night sky string lights header */}
       <div aria-hidden="true" className="pointer-events-none relative overflow-hidden">
         <svg viewBox="0 0 1200 100" className="h-20 w-full" preserveAspectRatio="none">
@@ -225,25 +242,6 @@ export default function TerraceRoom() {
             Back to First Floor
           </Link>
         </div>
-
-        <Room3DGallery
-          roomKey="terrace"
-          roomNumber="106"
-          roomTitle="The Terrace"
-          roomSubtitle="Open-Air Night Sky"
-          accentColor="#b892ff"
-          photos={terraceLightboxItems.map((item) => ({
-            id: item.id,
-            src: item.src,
-            title: item.title || 'Terrace Memory',
-            caption: item.caption,
-            meta: item.meta,
-          }))}
-          onOpenLightbox={(id) => {
-            const idx = terraceLightboxItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <section className="ink-card rounded-3xl bg-white p-6 lg:col-span-7">
@@ -456,6 +454,13 @@ export default function TerraceRoom() {
             </div>
           )}
         </section>
+        <SharedGroupMemoriesSection
+          accentColor="#b892ff"
+          onSelectPhoto={(id) => {
+            const idx = terraceLightboxItems.findIndex((x) => x.id === id);
+            if (idx >= 0) setLightboxIndex(idx);
+          }}
+        />
       </div>
 
       <Lightbox

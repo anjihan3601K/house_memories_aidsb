@@ -123,4 +123,32 @@ export const SPECIAL_GUESTS: SpecialGuest[] = [
     description: 'Classmate · SRKR 2027 AIDS - B',
     photo: 'https://res.cloudinary.com/df7rzjykh/image/upload/v1796637130/23B91A5489_dmhhru.png',
   },
+  {
+    id: 'guest-group-01',
+    name: 'Special Guests · Stage Eleven Reunion',
+    designation: 'Special Guests Room · 2026',
+    description: 'Eleven friends standing side-by-side on the emerald Signature Day stage · Special Guests Room',
+    photo: '/photos/guests/full/guest-group-01.jpg',
+  },
+  {
+    id: 'guest-group-02',
+    name: '70-Series · Five Friends On Stage',
+    designation: '70-Series · Special Guests & Group Photos',
+    description: 'Five 70-Series classmates smiling together in front of the golden balloon arch',
+    photo: '/photos/guests/full/guest-group-02.jpg',
+  },
+  {
+    id: 'guest-group-03',
+    name: '70-Series · Eight Friends Together',
+    designation: '70-Series · Special Guests & Group Photos',
+    description: 'Eight 70-Series friends gathered under the Signature Day arch · Special Guests Room',
+    photo: '/photos/guests/full/guest-group-03.jpg',
+  },
+  {
+    id: 'guest-group-04',
+    name: 'Special Guests · Stage Trio Smiles',
+    designation: 'Special Guests Room · 2026',
+    description: 'Three classmates posing happily on stage for the Special Guests Room archive',
+    photo: '/photos/guests/full/guest-group-04.jpg',
+  },
 ];

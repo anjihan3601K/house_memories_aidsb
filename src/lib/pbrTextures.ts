@@ -13,8 +13,10 @@ export interface PbrTextureSet {
 export function createPorcelainTileTextures(
   repeatX: number,
   repeatY: number,
-  isDarkSlate = false,
+  variant: boolean | 'slate' | 'cream' | 'marbleWhite' = false,
 ): PbrTextureSet {
+  const isDarkSlate = variant === true || variant === 'slate';
+  const isMarbleWhite = variant === 'marbleWhite';
   const size = 512;
   const tile = 128;
 
@@ -50,9 +52,13 @@ export function createPorcelainTileTextures(
         ? alt
           ? '#2f323d'
           : '#272a34'
-        : alt
-          ? '#ebe5da'
-          : '#dfd6c7';
+        : isMarbleWhite
+          ? alt
+            ? '#f8f8fa'
+            : '#eff0f3'
+          : alt
+            ? '#ebe5da'
+            : '#dfd6c7';
       cCtx.fillRect(x, y, tile, tile);
 
       // Flat glossy tile interior in bump (white = raised) & roughness (dark = glossy)
@@ -80,9 +86,13 @@ export function createPorcelainTileTextures(
         }
         cCtx.strokeStyle = isDarkSlate
           ? 'rgba(205, 212, 230, 0.10)'
-          : v % 2 === 0
-            ? 'rgba(138, 122, 98, 0.16)'
-            : 'rgba(255, 255, 255, 0.35)';
+          : isMarbleWhite
+            ? v % 2 === 0
+              ? 'rgba(130, 138, 150, 0.16)'
+              : 'rgba(255, 255, 255, 0.5)'
+            : v % 2 === 0
+              ? 'rgba(138, 122, 98, 0.16)'
+              : 'rgba(255, 255, 255, 0.35)';
         cCtx.lineWidth = 1 + rand() * 1.4;
         cCtx.stroke();
       }
@@ -91,7 +101,7 @@ export function createPorcelainTileTextures(
   }
 
   // Deep recessed grout joints in color, bump, and roughness
-  cCtx.strokeStyle = isDarkSlate ? '#15171e' : '#9c8f7b';
+  cCtx.strokeStyle = isDarkSlate ? '#15171e' : isMarbleWhite ? '#c9ccd4' : '#9c8f7b';
   cCtx.lineWidth = 5;
   bCtx.strokeStyle = '#303030';
   bCtx.lineWidth = 6;
