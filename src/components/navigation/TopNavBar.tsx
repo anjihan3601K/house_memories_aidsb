@@ -28,7 +28,7 @@ const QUICK_MENU_ITEMS = [
   { label: 'Signature Day', route: '/room/signature-day' },
   { label: 'Special Guests', route: '/room/special-guests' },
   { label: 'Heroes', route: '/room/heroes' },
-  { label: 'The Terrace', route: '/room/terrace' },
+  { label: 'Cinema', route: '/room/cinema' },
 ] as const;
 
 function getBreadcrumbLabel(pathname: string): string {
@@ -47,7 +47,7 @@ function getBreadcrumbLabel(pathname: string): string {
   if (pathname === '/room/signature-day') return 'First Floor / Signature Day';
   if (pathname === '/room/special-guests') return 'First Floor / Special Guests';
   if (pathname === '/room/heroes') return 'First Floor / Heroes';
-  if (pathname === '/room/terrace') return 'First Floor / The Terrace';
+  if (pathname === '/room/cinema' || pathname === '/room/terrace') return 'First Floor / Cinema';
   return 'Inside the House';
 }
 

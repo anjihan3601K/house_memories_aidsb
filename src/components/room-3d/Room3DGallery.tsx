@@ -5,9 +5,11 @@ import {
   ArrowLeft,
   BookOpen,
   Eye,
+  Film,
   Maximize2,
   Minimize2,
   Power,
+  RotateCcw,
   Sparkles,
   Tv,
   Upload,
@@ -70,7 +72,7 @@ type WallFocus = 'center' | 'left' | 'back' | 'right' | 'bookshelf';
 
 interface FrameTargetInfo {
   id: string;
-  kind?: 'frame' | 'book' | 'tv';
+  kind?: 'frame' | 'book' | 'tv' | 'projector' | 'screen';
   photo: Room3DPhotoItem | null;
   book?: MemoryBookData;
   wallLabel:
@@ -80,7 +82,9 @@ interface FrameTargetInfo {
     | 'Front Wall'
     | 'Bookshelf'
     | 'Main Stage'
-    | 'Ceiling Gallery';
+    | 'Ceiling Gallery'
+    | 'Projection Booth'
+    | 'Cinema Screen';
   slotNumber: number;
 }
 
@@ -444,10 +448,18 @@ function makeFullOfMemoriesHeaderTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function computeWallSlots(photoCount: number, sideWallsOnly = false): WallSlotSpec[] {
+function computeWallSlots(
+  photoCount: number,
+  wallMode: 'default' | 'signature-day' | 'cinema' = 'default',
+): WallSlotSpec[] {
   const slots: WallSlotSpec[] = [];
 
-  if (sideWallsOnly) {
+  if (wallMode === 'cinema') {
+    // Cinema Theatre: zero photo frames inside theatre walls
+    return slots;
+  }
+
+  if (wallMode === 'signature-day') {
     // Signature Day Room: Back wall hosts the 2K23-27 Stage; place all frames cleanly
     // in unobstructed bays across Left, Right, and Front walls (18 spacious wall frames; batch series hang on ceiling)
     const yLevels = [3.18, 1.72];
@@ -546,10 +558,37 @@ export function Room3DGallery({
   const isBookOpenRef = useRef(false);
   isBookOpenRef.current = Boolean(openBook);
 
-  const [tvOn, setTvOn] = useState(true);
+  const [isMobileView, setIsMobileView] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+    return window.innerWidth < 768 || Boolean(coarse && window.innerWidth < 1024);
+  });
+  const isMobileCinema = isMobileView && roomKey === 'terrace';
+
+  useEffect(() => {
+    const updateMobileFlag = () => {
+      const coarse = window.matchMedia?.('(pointer: coarse)').matches;
+      setIsMobileView(window.innerWidth < 768 || Boolean(coarse && window.innerWidth < 1024));
+    };
+    window.addEventListener('resize', updateMobileFlag);
+    window.addEventListener('orientationchange', updateMobileFlag);
+    return () => {
+      window.removeEventListener('resize', updateMobileFlag);
+      window.removeEventListener('orientationchange', updateMobileFlag);
+    };
+  }, []);
+
+  const [tvOn, setTvOn] = useState(() => roomKey !== 'terrace');
   const [tvMuted, setTvMuted] = useState(true);
+  const [mobileBootReady, setMobileBootReady] = useState(false);
+  const [mobileEnded, setMobileEnded] = useState(false);
+  const [customVideoUrl, setCustomVideoUrl] = useState<string | null>(null);
   const [customVideoName, setCustomVideoName] = useState<string | null>(
-    roomKey === 'signature-day' ? 'Signature Day 2K23–27 Video' : null,
+    roomKey === 'signature-day'
+      ? 'Signature Day 2K23–27 Video'
+      : roomKey === 'terrace'
+        ? 'AIDS-B Memories Screening'
+        : null,
   );
   const tvOnRef = useRef(tvOn);
   tvOnRef.current = tvOn;
@@ -558,54 +597,97 @@ export function Room3DGallery({
   const customVideoNameRef = useRef<string | null>(customVideoName);
   customVideoNameRef.current = customVideoName;
 
+  const activeVideoSrc =
+    customVideoUrl ??
+    (roomKey === 'terrace'
+      ? '/videos/aids-b-regd-order.mp4'
+      : roomKey === 'signature-day'
+        ? '/videos/signature-day.mp4'
+        : undefined);
+
   useEffect(() => {
-    if (roomKey !== 'signature-day') return;
-    let video = tvVideoRef.current;
-    if (!video) {
-      video = document.createElement('video');
-      video.loop = true;
-      video.playsInline = true;
-      video.crossOrigin = 'anonymous';
-      video.preload = 'auto';
-      tvVideoRef.current = video;
-    }
-    if (!video.src) {
-      video.src = '/videos/signature-day.mp4';
+    setTvOn(roomKey !== 'terrace');
+    setMobileBootReady(false);
+    setMobileEnded(false);
+    setCustomVideoUrl(null);
+    if (roomKey === 'signature-day') {
       setCustomVideoName('Signature Day 2K23–27 Video');
+    } else if (roomKey === 'terrace') {
+      setCustomVideoName('AIDS-B Memories Screening');
+    } else {
+      setCustomVideoName(null);
     }
+  }, [roomKey]);
+
+  useEffect(() => {
+    if (!isMobileCinema || !tvOn) {
+      setMobileBootReady(false);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setMobileBootReady(true);
+    }, 1150);
+    return () => window.clearTimeout(timer);
+  }, [isMobileCinema, tvOn]);
+
+  useEffect(() => {
+    const video = tvVideoRef.current;
+    if (!video || !activeVideoSrc) return;
     video.muted = tvMuted;
     if (tvOn) {
       video.play().catch(() => {
-        if (video) {
-          video.muted = true;
-          setTvMuted(true);
-          video.play().catch(() => {});
-        }
+        video.muted = true;
+        setTvMuted(true);
+        video.play().catch(() => {});
       });
     } else {
       video.pause();
     }
-  }, [roomKey, tvOn, tvMuted]);
+  }, [activeVideoSrc, tvOn, tvMuted]);
 
   const toggleTvPower = (preferSoundOnTurnOn = true) => {
-    setTvOn((prev) => {
-      const next = !prev;
-      if (next && preferSoundOnTurnOn && tvVideoRef.current) {
-        tvVideoRef.current.muted = false;
-        setTvMuted(false);
+    const next = !tvOn;
+    setMobileEnded(false);
+    setMobileBootReady(false);
+    const vid = tvVideoRef.current;
+    if (vid) {
+      if (next) {
+        if (preferSoundOnTurnOn) {
+          vid.muted = false;
+          setTvMuted(false);
+        }
+        try {
+          vid.currentTime = 0;
+        } catch {
+          // ignore if metadata still loading
+        }
+        vid.play().catch(() => {
+          vid.muted = true;
+          setTvMuted(true);
+          vid.play().catch(() => {});
+        });
+      } else {
+        vid.pause();
       }
-      return next;
-    });
+    }
+    setTvOn(next);
+  };
+
+  const handleReplayMobileCinema = () => {
+    setMobileEnded(false);
+    const vid = tvVideoRef.current;
+    if (vid) {
+      try {
+        vid.currentTime = 0;
+      } catch {
+        // ignore
+      }
+      vid.play().catch(() => {});
+    }
   };
 
   useEffect(() => {
     return () => {
-      if (tvVideoRef.current) {
-        tvVideoRef.current.pause();
-        tvVideoRef.current.removeAttribute('src');
-        tvVideoRef.current.load();
-        tvVideoRef.current = null;
-      }
       if (tvObjectUrlRef.current) {
         URL.revokeObjectURL(tvObjectUrlRef.current);
         tvObjectUrlRef.current = null;
@@ -621,27 +703,21 @@ export function Room3DGallery({
     }
     const nextUrl = URL.createObjectURL(file);
     tvObjectUrlRef.current = nextUrl;
-
-    let video = tvVideoRef.current;
-    if (!video) {
-      video = document.createElement('video');
-      video.loop = true;
-      video.playsInline = true;
-      video.crossOrigin = 'anonymous';
-      tvVideoRef.current = video;
-    }
-    video.src = nextUrl;
-    video.muted = false;
-    setTvMuted(false);
+    setCustomVideoUrl(nextUrl);
     setCustomVideoName(file.name);
+    setTvMuted(false);
     setTvOn(true);
-    video.play().catch(() => {
-      if (video) {
-        video.muted = true;
-        setTvMuted(true);
-        video.play().catch(() => {});
+    window.setTimeout(() => {
+      const vid = tvVideoRef.current;
+      if (vid) {
+        vid.muted = false;
+        vid.play().catch(() => {
+          vid.muted = true;
+          setTvMuted(true);
+          vid.play().catch(() => {});
+        });
       }
-    });
+    }, 30);
     e.target.value = '';
   };
 
@@ -664,7 +740,12 @@ export function Room3DGallery({
 
     photos.forEach(pushUnique);
 
-    if (roomKey === 'special-guests' || roomKey === 'trips' || roomKey === 'signature-day') {
+    if (
+      roomKey === 'special-guests' ||
+      roomKey === 'trips' ||
+      roomKey === 'signature-day' ||
+      roomKey === 'terrace'
+    ) {
       return deduped;
     }
 
@@ -827,23 +908,37 @@ export function Room3DGallery({
   const focusWall = (focus: WallFocus) => {
     setWallFocus(focus);
     if (focus === 'center') {
-      cameraGoalRef.current = { x: 0, y: 1.78, z: 3.9, yaw: 0, pitch: -0.02 };
+      cameraGoalRef.current = {
+        x: 0,
+        y: 1.78,
+        z: roomKey === 'terrace' ? 4.45 : 3.9,
+        yaw: 0,
+        pitch: -0.02,
+      };
     } else if (focus === 'left') {
       cameraGoalRef.current = { x: -1.1, y: 1.85, z: -0.2, yaw: Math.PI / 2, pitch: 0.02 };
     } else if (focus === 'right') {
       cameraGoalRef.current = { x: 1.1, y: 1.85, z: -0.2, yaw: -Math.PI / 2, pitch: 0.02 };
     } else if (focus === 'back') {
-      cameraGoalRef.current = { x: 0, y: 1.85, z: -0.8, yaw: 0, pitch: 0.04 };
+      cameraGoalRef.current = {
+        x: 0,
+        y: 1.85,
+        z: roomKey === 'terrace' ? -0.35 : -0.8,
+        yaw: 0,
+        pitch: 0.04,
+      };
     } else if (focus === 'bookshelf') {
       cameraGoalRef.current =
         roomKey === 'signature-day'
           ? { x: 2.35, y: 1.62, z: -0.95, yaw: -0.82, pitch: -0.1 }
-          : { x: 1.55, y: 1.62, z: -0.65, yaw: -0.62, pitch: -0.12 };
+          : roomKey === 'terrace'
+            ? { x: 3.1, y: 1.62, z: 1.9, yaw: -0.78, pitch: -0.12 }
+            : { x: 1.55, y: 1.62, z: -0.65, yaw: -0.62, pitch: -0.12 };
     }
   };
 
   useEffect(() => {
-    if (!expanded) return;
+    if (!expanded || isMobileCinema) return;
     const container = mountRef.current;
     if (!container) return;
 
@@ -852,14 +947,14 @@ export function Room3DGallery({
     const initialAspect = width / Math.max(1, height);
 
     const scene = new THREE.Scene();
-    const isNightTerrace = roomKey === 'terrace';
+    const isCinemaVenue = roomKey === 'terrace';
     const isSignatureVenue = roomKey === 'signature-day';
     scene.background = new THREE.Color(
-      isNightTerrace ? '#191430' : isSignatureVenue ? '#f7f5f0' : '#f4efe4',
+      isCinemaVenue ? '#100d17' : isSignatureVenue ? '#f7f5f0' : '#f4efe4',
     );
     scene.fog = new THREE.FogExp2(
-      isNightTerrace ? '#191430' : isSignatureVenue ? '#f7f5f0' : '#f4efe4',
-      0.018,
+      isCinemaVenue ? '#100d17' : isSignatureVenue ? '#f7f5f0' : '#f4efe4',
+      isCinemaVenue ? 0.022 : 0.018,
     );
 
     const camera = new THREE.PerspectiveCamera(
@@ -868,7 +963,7 @@ export function Room3DGallery({
       0.1,
       80,
     );
-    camera.position.set(0, 1.78, 3.9);
+    camera.position.set(0, 1.78, isCinemaVenue ? 4.45 : 3.9);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
@@ -888,32 +983,36 @@ export function Room3DGallery({
 
     // Realistic Architectural Lighting
     const hemi = new THREE.HemisphereLight(
-      isNightTerrace ? '#b8a2ff' : '#fffaf0',
-      isNightTerrace ? '#261e38' : '#b8a78c',
-      isNightTerrace ? 0.95 : 1.12,
+      isCinemaVenue ? '#ffe4bd' : '#fffaf0',
+      isCinemaVenue ? '#1d1219' : '#b8a78c',
+      isCinemaVenue ? 0.62 : 1.12,
     );
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight('#fff2d6', isNightTerrace ? 0.85 : 1.18);
+    const keyLight = new THREE.DirectionalLight('#fff2d6', isCinemaVenue ? 0.48 : 1.18);
     keyLight.position.set(4, 7.5, 4.5);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     scene.add(keyLight);
 
-    const accentPoint = new THREE.PointLight(isNightTerrace ? '#ffd57a' : '#ffebc2', 1.25, 18);
-    accentPoint.position.set(0, 3.6, -1.2);
+    const accentPoint = new THREE.PointLight(
+      isCinemaVenue ? '#ffca7a' : '#ffebc2',
+      isCinemaVenue ? 1.15 : 1.25,
+      18,
+    );
+    accentPoint.position.set(0, 3.6, isCinemaVenue ? 0.4 : -1.2);
     scene.add(accentPoint);
 
     // Photorealistic PBR Materials (veined porcelain tiles, plaster walls, walnut trim)
     const wallPbr = createPlasterTextures(
       5,
       2,
-      isNightTerrace ? '#28223d' : isSignatureVenue ? '#f8f6f2' : '#f1ebe0',
+      isCinemaVenue ? '#1b1624' : isSignatureVenue ? '#f8f6f2' : '#f1ebe0',
     );
     const tilePbr = createPorcelainTileTextures(
       9,
       8.5,
-      isNightTerrace ? 'slate' : isSignatureVenue ? 'marbleWhite' : 'cream',
+      isCinemaVenue ? 'slate' : isSignatureVenue ? 'marbleWhite' : 'cream',
     );
     const woodPbr = createHardwoodTextures(2, 2, '#5a361e', '#381e0f');
     texturesToDispose.push(
@@ -933,7 +1032,7 @@ export function Room3DGallery({
       roughness: 0.82,
     });
     const wainscotMat = new THREE.MeshStandardMaterial({
-      color: isNightTerrace ? '#32294a' : isSignatureVenue ? '#f4f1ea' : '#e3dac8',
+      color: isCinemaVenue ? '#301420' : isSignatureVenue ? '#f4f1ea' : '#e3dac8',
       roughness: 0.72,
     });
     const floorMat = new THREE.MeshStandardMaterial({
@@ -944,7 +1043,9 @@ export function Room3DGallery({
       roughness: 0.34,
       metalness: 0.08,
     });
-    const rugTex = makeWovenRugTexture(roomKey === 'special-guests' ? '#8f1f36' : '#736556');
+    const rugTex = makeWovenRugTexture(
+      isCinemaVenue ? '#6e1024' : roomKey === 'special-guests' ? '#8f1f36' : '#736556',
+    );
     texturesToDispose.push(rugTex);
     const rugMat = new THREE.MeshStandardMaterial({
       map: rugTex,
@@ -975,24 +1076,25 @@ export function Room3DGallery({
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Compact woven center rug leaving wide gleaming floor tiles visible on all sides
+    // Compact woven center rug (or crimson cinema aisle runner leaving side tiles clear)
+    const isLongRunner = roomKey === 'special-guests' || isCinemaVenue;
     const rug = new THREE.Mesh(
-      new THREE.BoxGeometry(roomKey === 'special-guests' ? 2.1 : 4.1, 0.024, roomKey === 'special-guests' ? 8.2 : 2.9),
+      new THREE.BoxGeometry(isCinemaVenue ? 1.55 : isLongRunner ? 2.1 : 4.1, 0.024, isLongRunner ? 8.2 : 2.9),
       rugMat,
     );
-    rug.position.set(0, 0.016, 0.2);
+    rug.position.set(0, 0.016, isCinemaVenue ? -0.1 : 0.2);
     rug.receiveShadow = true;
     scene.add(rug);
 
     const fringeMat = new THREE.MeshStandardMaterial({ color: '#f7f0e2', roughness: 0.95 });
     [-1, 1].forEach((end) => {
-      const fW = roomKey === 'special-guests' ? 2.1 : 0.12;
-      const fD = roomKey === 'special-guests' ? 0.12 : 2.9;
+      const fW = isCinemaVenue ? 1.55 : isLongRunner ? 2.1 : 0.12;
+      const fD = isLongRunner ? 0.12 : 2.9;
       const fringe = new THREE.Mesh(new THREE.BoxGeometry(fW, 0.016, fD), fringeMat);
       fringe.position.set(
-        roomKey === 'special-guests' ? 0 : end * 2.11,
+        isLongRunner ? 0 : end * 2.11,
         0.012,
-        roomKey === 'special-guests' ? 0.2 + end * 4.16 : 0.2,
+        isLongRunner ? (isCinemaVenue ? -0.1 : 0.2) + end * 4.16 : 0.2,
       );
       scene.add(fringe);
     });
@@ -1052,20 +1154,22 @@ export function Room3DGallery({
     });
 
     // Realistic Botanical Indoor Plants + Velvet Reading Lounge + Brass Chandelier
-    const plant1 = buildBotanicalPlant(1.12);
-    plant1.position.set(isSignatureVenue ? -5.55 : -5.35, 0, -4.95);
-    const plant2 = buildBotanicalPlant(0.95);
-    plant2.position.set(isSignatureVenue ? 5.55 : -5.45, 0, isSignatureVenue ? -4.95 : 3.65);
-    scene.add(plant1, plant2);
+    if (!isCinemaVenue) {
+      const plant1 = buildBotanicalPlant(1.12);
+      plant1.position.set(isSignatureVenue ? -5.55 : -5.35, 0, -4.95);
+      const plant2 = buildBotanicalPlant(0.95);
+      plant2.position.set(isSignatureVenue ? 5.55 : -5.45, 0, isSignatureVenue ? -4.95 : 3.65);
+      scene.add(plant1, plant2);
 
-    const loungeSet = buildRealisticLoungeSet('#3b4254', brassMat, trimMat);
-    loungeSet.position.set(isSignatureVenue ? -4.85 : -3.35, 0, isSignatureVenue ? -2.85 : -2.55);
-    loungeSet.rotation.y = isSignatureVenue ? 0.85 : 0.58;
-    scene.add(loungeSet);
+      const loungeSet = buildRealisticLoungeSet('#3b4254', brassMat, trimMat);
+      loungeSet.position.set(isSignatureVenue ? -4.85 : -3.35, 0, isSignatureVenue ? -2.85 : -2.55);
+      loungeSet.rotation.y = isSignatureVenue ? 0.85 : 0.58;
+      scene.add(loungeSet);
+    }
 
     const ceilingFans: THREE.Group[] = [];
 
-    if (!isNightTerrace && !isSignatureVenue) {
+    if (!isCinemaVenue && !isSignatureVenue) {
       const chandelier = buildBrassChandelier(brassMat);
       chandelier.position.set(0, 4.4, -0.4);
       scene.add(chandelier);
@@ -1153,125 +1257,40 @@ export function Room3DGallery({
       const hallFillLight = new THREE.PointLight('#fffaf0', 1.15, 16);
       hallFillLight.position.set(0, 4.1, -3.5);
       scene.add(hallFillLight);
-    } else if (!isNightTerrace) {
+    } else if (!isCinemaVenue) {
       const ceiling = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.2, 12.2), wallMat);
       ceiling.position.set(0, 4.5, 0);
       scene.add(ceiling);
     } else {
-      // Starry overhead canopy + string lights + glowing Moon (strictly Terrace only!)
-      const starGeo = new THREE.SphereGeometry(0.04, 6, 6);
-      const starMat = new THREE.MeshBasicMaterial({ color: '#fff3b0', fog: false });
-      for (let i = 0; i < 64; i++) {
-        const star = new THREE.Mesh(starGeo, starMat);
-        star.position.set(
-          Math.sin(i * 7.1) * (6.2 + (i % 4) * 1.4),
-          4.6 + (i % 6) * 0.65,
-          Math.cos(i * 4.3) * (6.0 + (i % 3) * 1.5) - 2.0,
-        );
-        scene.add(star);
-      }
+      // Enclosed acoustic dark theatre ceiling + recessed architectural coves for Cinema Theatre
+      const theaterCeil = new THREE.Mesh(
+        new THREE.BoxGeometry(13.2, 0.2, 12.2),
+        new THREE.MeshStandardMaterial({ color: '#0d0b14', roughness: 0.9 }),
+      );
+      theaterCeil.position.set(0, 4.5, 0);
+      scene.add(theaterCeil);
 
-      // Procedural high-detail lunar surface texture (craters, maria, warm silver glow)
-      const moonCanvas = document.createElement('canvas');
-      moonCanvas.width = 512;
-      moonCanvas.height = 512;
-      const mCtx = moonCanvas.getContext('2d')!;
-      mCtx.fillStyle = '#f5f2e8';
-      mCtx.fillRect(0, 0, 512, 512);
-      const mariaPatches: Array<[number, number, number, number, string]> = [
-        [150, 170, 95, 72, 'rgba(162,170,188,0.28)'],
-        [275, 215, 110, 80, 'rgba(150,158,178,0.25)'],
-        [210, 310, 88, 60, 'rgba(156,164,184,0.22)'],
-        [360, 150, 74, 52, 'rgba(168,174,192,0.2)'],
-      ];
-      mariaPatches.forEach(([x, y, rx, ry, col]) => {
-        mCtx.save();
-        mCtx.translate(x, y);
-        mCtx.scale(1, ry / rx);
-        mCtx.fillStyle = col;
-        mCtx.beginPath();
-        mCtx.arc(0, 0, rx, 0, Math.PI * 2);
-        mCtx.fill();
-        mCtx.restore();
+      const beamMat = new THREE.MeshStandardMaterial({ color: '#1b1424', roughness: 0.78 });
+      [-3.2, 0, 3.2].forEach((bz) => {
+        const beam = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.14, 0.28), beamMat);
+        beam.position.set(0, 4.35, bz);
+        scene.add(beam);
       });
-      let crSeed = 409;
-      const crRand = () => {
-        crSeed = (crSeed * 16807) % 2147483647;
-        return (crSeed - 1) / 2147483646;
-      };
-      for (let i = 0; i < 42; i++) {
-        const cx = crRand() * 512;
-        const cy = crRand() * 512;
-        const cr = 4 + crRand() * 20;
-        mCtx.fillStyle = 'rgba(138,146,166,0.22)';
-        mCtx.beginPath();
-        mCtx.arc(cx, cy, cr, 0, Math.PI * 2);
-        mCtx.fill();
-        mCtx.strokeStyle = 'rgba(255,253,245,0.45)';
-        mCtx.lineWidth = 1.5;
-        mCtx.beginPath();
-        mCtx.arc(cx - 1.5, cy - 1.5, cr, 0, Math.PI * 2);
-        mCtx.stroke();
-      }
-      const moonTex = new THREE.CanvasTexture(moonCanvas);
-      moonTex.colorSpace = THREE.SRGBColorSpace;
-      texturesToDispose.push(moonTex);
 
-      const haloCanvas = document.createElement('canvas');
-      haloCanvas.width = 256;
-      haloCanvas.height = 256;
-      const hCtx = haloCanvas.getContext('2d')!;
-      const hGrad = hCtx.createRadialGradient(128, 128, 18, 128, 128, 126);
-      hGrad.addColorStop(0, 'rgba(255, 250, 224, 0.85)');
-      hGrad.addColorStop(0.32, 'rgba(218, 232, 255, 0.34)');
-      hGrad.addColorStop(0.7, 'rgba(165, 195, 255, 0.08)');
-      hGrad.addColorStop(1, 'rgba(165, 195, 255, 0)');
-      hCtx.fillStyle = hGrad;
-      hCtx.fillRect(0, 0, 256, 256);
-      const moonHaloTex = new THREE.CanvasTexture(haloCanvas);
-      moonHaloTex.colorSpace = THREE.SRGBColorSpace;
-      texturesToDispose.push(moonHaloTex);
-
-      const moonPos = new THREE.Vector3(3.1, 6.85, -11.8);
-      const moonMesh = new THREE.Mesh(
-        new THREE.SphereGeometry(1.18, 36, 36),
-        new THREE.MeshBasicMaterial({
-          map: moonTex,
-          color: '#fffdf2',
-          fog: false,
-        }),
-      );
-      moonMesh.position.copy(moonPos);
-      moonMesh.rotation.y = -0.6;
-
-      const moonHaloSprite = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: moonHaloTex,
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          fog: false,
-        }),
-      );
-      moonHaloSprite.position.copy(moonPos);
-      moonHaloSprite.scale.set(5.4, 5.4, 1);
-
-      const moonlight = new THREE.DirectionalLight('#cfe0ff', 0.52);
-      moonlight.position.copy(moonPos);
-      scene.add(moonMesh, moonHaloSprite, moonlight);
-
-      const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffd93b' });
-      for (let s = -4; s <= 4; s += 2) {
-        for (let b = -4; b <= 4; b++) {
-          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), bulbMat);
-          bulb.position.set(b * 1.15, 3.85 - Math.cos((b / 4) * 1.2) * 0.18, s * 0.9);
-          scene.add(bulb);
+      // Tiny recessed warm pinwheel starlight LEDs along acoustic ceiling coffers
+      const starLedGeo = new THREE.SphereGeometry(0.032, 6, 6);
+      const starLedMat = new THREE.MeshBasicMaterial({ color: '#ffe4a0' });
+      for (let sx = -4.8; sx <= 4.8; sx += 2.4) {
+        for (let sz = -4.2; sz <= 4.2; sz += 2.1) {
+          const led = new THREE.Mesh(starLedGeo, starLedMat);
+          led.position.set(sx, 4.39, sz);
+          scene.add(led);
         }
       }
     }
 
-    // Back wall header plaque above frames (skipped when Signature Day stage owns the back wall)
-    if (!isSignatureVenue) {
+    // Back wall header plaque above frames (skipped when Signature Day stage or Cinema Screen owns the back wall)
+    if (!isSignatureVenue && !isCinemaVenue) {
       const plaqueTex = makeRoomHeaderPlaque(roomNumber, roomTitle, roomSubtitle, accentColor);
       texturesToDispose.push(plaqueTex);
       const headerPlaque = new THREE.Mesh(
@@ -2002,42 +2021,542 @@ export function Room3DGallery({
       };
     }
 
+    // ==================== CINEMA THEATRE (GIANT SCREEN, CURTAINS, SEATS & PROJECTOR) ====================
+    let updateCinemaDisplay: ((dtSec: number, elapsedSec: number) => void) | null = null;
+    if (isCinemaVenue) {
+      // Theatre stage apron in front of Giant Screen + golden footlight strip
+      const stageDeck = new THREE.Mesh(
+        new THREE.BoxGeometry(9.4, 0.22, 1.85),
+        new THREE.MeshStandardMaterial({ color: '#4d0d1b', roughness: 0.88 }),
+      );
+      stageDeck.position.set(0, 0.11, -5.05);
+      stageDeck.receiveShadow = true;
+      const footlightBar = new THREE.Mesh(
+        new THREE.BoxGeometry(8.6, 0.03, 0.05),
+        new THREE.MeshBasicMaterial({ color: '#ffd275' }),
+      );
+      footlightBar.position.set(0, 0.21, -4.14);
+      scene.add(stageDeck, footlightBar);
+
+      // Giant Cinema Screen (back wall z = -5.70)
+      const screenGroup = new THREE.Group();
+      screenGroup.position.set(0, 2.38, -5.72);
+
+      const screenHalo = new THREE.Mesh(new THREE.PlaneGeometry(7.9, 4.15), haloMat);
+      screenHalo.position.z = -0.05;
+      screenHalo.visible = false;
+      screenHalo.name = 'highlightHalo';
+
+      const screenMasking = new THREE.Mesh(
+        new THREE.BoxGeometry(7.55, 3.85, 0.08),
+        new THREE.MeshStandardMaterial({ color: '#111218', roughness: 0.55 }),
+      );
+
+      const cinemaCanvas = document.createElement('canvas');
+      cinemaCanvas.width = 1024;
+      cinemaCanvas.height = 512;
+      const cCtx = cinemaCanvas.getContext('2d')!;
+      const cinemaTex = new THREE.CanvasTexture(cinemaCanvas);
+      cinemaTex.colorSpace = THREE.SRGBColorSpace;
+      texturesToDispose.push(cinemaTex);
+
+      const screenFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(7.04, 3.48),
+        new THREE.MeshBasicMaterial({ map: cinemaTex }),
+      );
+      screenFace.position.z = 0.048;
+
+      screenGroup.add(screenHalo, screenMasking, screenFace);
+      scene.add(screenGroup);
+      // Cinema Theatre: no hover halo or pointer tooltips inside theatre
+
+      // Crimson velvet proscenium curtains framing Left/Right + Top Valance Marquee
+      const velvetMat = new THREE.MeshStandardMaterial({
+        color: '#7c1227',
+        roughness: 0.86,
+        metalness: 0.06,
+      });
+      const curtainGeo = new THREE.CylinderGeometry(0.18, 0.2, 4.1, 14);
+      [-4.15, -3.92, -3.69, 3.69, 3.92, 4.15].forEach((cx) => {
+        const pleat = new THREE.Mesh(curtainGeo, velvetMat);
+        pleat.position.set(cx, 2.26, -5.52);
+        pleat.castShadow = true;
+        scene.add(pleat);
+      });
+
+      const valanceBox = new THREE.Mesh(new THREE.BoxGeometry(8.65, 0.44, 0.26), velvetMat);
+      valanceBox.position.set(0, 4.24, -5.5);
+      const marqueeSignCanvas = document.createElement('canvas');
+      marqueeSignCanvas.width = 1024;
+      marqueeSignCanvas.height = 128;
+      const mqCtx = marqueeSignCanvas.getContext('2d')!;
+      mqCtx.fillStyle = '#240b14';
+      mqCtx.fillRect(0, 0, 1024, 128);
+      mqCtx.strokeStyle = '#d4af37';
+      mqCtx.lineWidth = 6;
+      mqCtx.strokeRect(8, 8, 1008, 112);
+      mqCtx.fillStyle = '#fde68a';
+      mqCtx.font = 'bold 48px "Plus Jakarta Sans", sans-serif';
+      mqCtx.textAlign = 'center';
+      mqCtx.textBaseline = 'middle';
+      mqCtx.fillText('CINEMA · SRKR AIDS-B THEATRE', 512, 66);
+      const mqTex = new THREE.CanvasTexture(marqueeSignCanvas);
+      mqTex.colorSpace = THREE.SRGBColorSpace;
+      texturesToDispose.push(mqTex);
+      const marqueePlate = new THREE.Mesh(
+        new THREE.PlaneGeometry(4.4, 0.34),
+        new THREE.MeshBasicMaterial({ map: mqTex }),
+      );
+      marqueePlate.position.set(0, 4.24, -5.36);
+      scene.add(valanceBox, marqueePlate);
+
+      // 3 Tiered Velvet Cinema Seat Rows on Left & Right of the Center Aisle (18 Plush Seats)
+      const seatVelvetMat = new THREE.MeshStandardMaterial({ color: '#7d162c', roughness: 0.78 });
+      const seatFrameMat = new THREE.MeshStandardMaterial({ color: '#1b1d24', roughness: 0.42, metalness: 0.35 });
+      const riserMat = new THREE.MeshStandardMaterial({ color: '#241822', roughness: 0.9 });
+      const rowZs = [-2.25, -0.55, 1.15];
+      const seatXs = [-3.35, -2.4, -1.45, 1.45, 2.4, 3.35];
+
+      rowZs.forEach((rz, rIdx) => {
+        const riserH = rIdx * 0.14;
+        if (riserH > 0) {
+          [-2.4, 2.4].forEach((sideX) => {
+            const riser = new THREE.Mesh(new THREE.BoxGeometry(3.35, riserH, 1.55), riserMat);
+            riser.position.set(sideX, riserH / 2, rz);
+            riser.receiveShadow = true;
+            scene.add(riser);
+          });
+        }
+        seatXs.forEach((sx) => {
+          const seat = new THREE.Group();
+          seat.position.set(sx, riserH, rz);
+          const basePost = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.34, 0.24), seatFrameMat);
+          basePost.position.y = 0.17;
+          const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 0.56), seatVelvetMat);
+          cushion.position.set(0, 0.38, -0.02);
+          const backrest = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.68, 0.14), seatVelvetMat);
+          backrest.position.set(0, 0.72, 0.24);
+          backrest.rotation.x = 0.12;
+          const headrest = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.16), seatVelvetMat);
+          headrest.position.set(0, 1.06, 0.28);
+          [-0.33, 0.33].forEach((ax) => {
+            const arm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.48), seatFrameMat);
+            arm.position.set(ax, 0.54, 0.02);
+            seat.add(arm);
+          });
+          seat.add(basePost, cushion, backrest, headrest);
+          scene.add(seat);
+        });
+      });
+
+      // Warm Amber LED Floor Aisle Guide Markers flanking the center walkway
+      const aisleLedMat = new THREE.MeshBasicMaterial({ color: '#ffbd59' });
+      for (let az = -3.4; az <= 3.6; az += 1.0) {
+        [-0.78, 0.78].forEach((ax) => {
+          const stepLed = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.025, 0.16), aisleLedMat);
+          stepLed.position.set(ax, 0.02, az);
+          scene.add(stepLed);
+        });
+      }
+
+      // 4 Dimmable Brass Theatre Wall Sconces along Left & Right walls
+      const sconceLights: THREE.PointLight[] = [];
+      const sconceBulbs: THREE.MeshStandardMaterial[] = [];
+      [-2.2, 2.2].forEach((sz) => {
+        [-6.32, 6.32].forEach((wx) => {
+          const sMat = new THREE.MeshStandardMaterial({
+            color: '#ffe3a8',
+            emissive: '#ffb84d',
+            emissiveIntensity: 0.9,
+          });
+          sconceBulbs.push(sMat);
+          const sconce = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.06, 0.26, 10), sMat);
+          sconce.position.set(wx < 0 ? wx + 0.08 : wx - 0.08, 2.75, sz);
+          scene.add(sconce);
+
+          const sLight = new THREE.PointLight('#ffca78', 0.9, 9.5);
+          sLight.position.set(wx < 0 ? wx + 0.45 : wx - 0.45, 2.75, sz);
+          scene.add(sLight);
+          sconceLights.push(sLight);
+        });
+      });
+
+      // ==================== INTERACTIVE 3D CINEMA PROJECTOR PEDESTAL (CENTER AISLE FOREGROUND) ====================
+      const projectorGroup = new THREE.Group();
+      projectorGroup.position.set(0, 0, 2.15);
+
+      const projHalo = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.45), haloMat);
+      projHalo.position.set(0, 0.95, 0.34);
+      projHalo.visible = false;
+      projHalo.name = 'highlightHalo';
+
+      const projBodyMat = new THREE.MeshStandardMaterial({
+        color: '#1b1e26',
+        metalness: 0.52,
+        roughness: 0.34,
+      });
+      const projChromeMat = new THREE.MeshStandardMaterial({
+        color: '#d8dee9',
+        metalness: 0.85,
+        roughness: 0.2,
+      });
+
+      // Waist-high pedestal stand (so viewer sees right over it toward the giant screen!)
+      const pedBase = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.06, 0.62), projBodyMat);
+      pedBase.position.y = 0.03;
+      const pedCol = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.98, 0.36), woodFrameMat);
+      pedCol.position.y = 0.55;
+      const pedTop = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.045, 0.6), projBodyMat);
+      pedTop.position.y = 1.06;
+
+      // Tilted Dual-Reel 4K Cinema Projector Assembly on Pedestal
+      const projHead = new THREE.Group();
+      projHead.position.set(0, 1.24, 0);
+      projHead.rotation.x = 0.14; // Aim gently upward toward Giant Screen at y=2.38
+
+      const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.24, 0.58), projBodyMat);
+      const lensBarrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.095, 0.16, 20),
+        projChromeMat,
+      );
+      lensBarrel.rotation.x = Math.PI / 2;
+      lensBarrel.position.set(0, 0.02, -0.35);
+
+      const lensGlassMat = new THREE.MeshStandardMaterial({
+        color: '#fff6d6',
+        emissive: '#ffd269',
+        emissiveIntensity: tvOnRef.current ? 2.2 : 0.12,
+        roughness: 0.1,
+      });
+      const lensGlass = new THREE.Mesh(new THREE.CircleGeometry(0.072, 20), lensGlassMat);
+      lensGlass.rotation.y = Math.PI;
+      lensGlass.position.set(0, 0.02, -0.432);
+
+      // Dual Film Reels mounted on top of the Projector
+      const buildFilmReel = (rz: number) => {
+        const reel = new THREE.Group();
+        reel.position.set(0.16, 0.24, rz);
+        const outerDisk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.16, 0.16, 0.03, 24),
+          projChromeMat,
+        );
+        outerDisk.rotation.z = Math.PI / 2;
+        const innerSpool = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.09, 0.09, 0.045, 16),
+          projBodyMat,
+        );
+        innerSpool.rotation.z = Math.PI / 2;
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.28, 0.025), projBodyMat);
+        reel.add(outerDisk, innerSpool, bar);
+        return reel;
+      };
+      const reelFront = buildFilmReel(-0.14);
+      const reelBack = buildFilmReel(0.15);
+
+      // Physical Power Switch & Glowing LED indicator facing the user (+Z)
+      const projLedMat = new THREE.MeshStandardMaterial({
+        color: tvOnRef.current ? '#22c55e' : '#ef4444',
+        emissive: tvOnRef.current ? '#22c55e' : '#ef4444',
+        emissiveIntensity: 1.85,
+      });
+      const projLed = new THREE.Mesh(new THREE.SphereGeometry(0.028, 12, 12), projLedMat);
+      projLed.position.set(0.11, 0.04, 0.305);
+
+      const projBtnMat = new THREE.MeshStandardMaterial({ color: '#f8fafc', roughness: 0.25 });
+      const projBtn = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.055, 0.03), projBtnMat);
+      projBtn.position.set(-0.04, 0.04, 0.302);
+
+      const projLabelCanvas = document.createElement('canvas');
+      projLabelCanvas.width = 256;
+      projLabelCanvas.height = 64;
+      const plCtx = projLabelCanvas.getContext('2d')!;
+      plCtx.fillStyle = '#14171f';
+      plCtx.fillRect(0, 0, 256, 64);
+      plCtx.strokeStyle = '#d4af37';
+      plCtx.lineWidth = 4;
+      plCtx.strokeRect(4, 4, 248, 56);
+      plCtx.fillStyle = '#fde68a';
+      plCtx.font = 'bold 21px "Plus Jakarta Sans", sans-serif';
+      plCtx.textAlign = 'center';
+      plCtx.textBaseline = 'middle';
+      plCtx.fillText('PROJECTOR ON / OFF', 128, 32);
+      const projLabelTex = new THREE.CanvasTexture(projLabelCanvas);
+      projLabelTex.colorSpace = THREE.SRGBColorSpace;
+      texturesToDispose.push(projLabelTex);
+      const projLabelPlate = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.36, 0.088),
+        new THREE.MeshBasicMaterial({ map: projLabelTex }),
+      );
+      projLabelPlate.position.set(0, -0.06, 0.295);
+
+      // Additive Volumetric Projector Light Cone stretching from lens toward screen!
+      const beamLen = 7.45;
+      const beamCone = new THREE.Mesh(
+        new THREE.ConeGeometry(2.15, beamLen, 28, 1, true),
+        new THREE.MeshBasicMaterial({
+          color: '#ffe9b8',
+          transparent: true,
+          opacity: tvOnRef.current ? 0.14 : 0,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        }),
+      );
+      beamCone.rotation.x = -Math.PI / 2;
+      beamCone.position.set(0, 0.02, -0.45 - beamLen / 2);
+      beamCone.visible = tvOnRef.current;
+
+      const screenBounceLight = new THREE.PointLight('#fff0cf', tvOnRef.current ? 1.55 : 0, 14);
+      screenBounceLight.position.set(0, 2.35, -4.6);
+      scene.add(screenBounceLight);
+
+      projHead.add(
+        chassis,
+        lensBarrel,
+        lensGlass,
+        reelFront,
+        reelBack,
+        projLed,
+        projBtn,
+        projLabelPlate,
+        beamCone,
+      );
+      projectorGroup.add(projHalo, pedBase, pedCol, pedTop, projHead);
+      scene.add(projectorGroup);
+
+      let lastCinemaDraw = -1;
+      let lastCinemaPower: boolean | null = null;
+      let bootElapsed = 0;
+      let movedNearScreen = false;
+      const BOOT_DURATION = 1.15;
+
+      updateCinemaDisplay = (dtSec: number, elapsedSec: number) => {
+        const isProjectorOn = tvOnRef.current;
+
+        if (lastCinemaPower !== isProjectorOn) {
+          lastCinemaPower = isProjectorOn;
+          bootElapsed = 0;
+          movedNearScreen = false;
+          lastCinemaDraw = -1;
+          if (!isProjectorOn) {
+            projLedMat.color.set('#ef4444');
+            projLedMat.emissive.set('#ef4444');
+            lensGlassMat.emissiveIntensity = 0.08;
+            beamCone.visible = false;
+            (beamCone.material as THREE.MeshBasicMaterial).opacity = 0;
+            screenBounceLight.intensity = 0;
+            hemi.intensity = 0.72;
+            keyLight.intensity = 0.56;
+            accentPoint.intensity = 1.2;
+            sconceLights.forEach((l) => {
+              l.intensity = 0.98;
+            });
+            sconceBulbs.forEach((m) => {
+              m.emissiveIntensity = 0.98;
+            });
+            cameraGoalRef.current = { x: 0, y: 1.78, z: 4.45, yaw: 0, pitch: -0.02 };
+          }
+        }
+
+        if (!isProjectorOn) {
+          if (lastCinemaDraw < 0) {
+            const offGrad = cCtx.createLinearGradient(0, 0, 1024, 512);
+            offGrad.addColorStop(0, '#cfd4de');
+            offGrad.addColorStop(0.5, '#e2e6ef');
+            offGrad.addColorStop(1, '#c7cdd8');
+            cCtx.fillStyle = offGrad;
+            cCtx.fillRect(0, 0, 1024, 512);
+
+            cCtx.fillStyle = 'rgba(14, 14, 44, 0.76)';
+            cCtx.strokeStyle = 'rgba(212, 175, 55, 0.85)';
+            cCtx.lineWidth = 4;
+            cCtx.beginPath();
+            cCtx.roundRect(232, 186, 560, 140, 24);
+            cCtx.fill();
+            cCtx.stroke();
+
+            cCtx.fillStyle = '#fca5a5';
+            cCtx.font = 'bold 34px "Plus Jakarta Sans", sans-serif';
+            cCtx.textAlign = 'center';
+            cCtx.fillText('PROJECTOR OFF', 512, 242);
+            cCtx.fillStyle = '#fde68a';
+            cCtx.font = 'bold 21px "Plus Jakarta Sans", sans-serif';
+            cCtx.fillText('Press Turn ON Projector above to start screening', 512, 286);
+
+            cinemaTex.needsUpdate = true;
+            lastCinemaDraw = elapsedSec;
+          }
+          return;
+        }
+
+        // Smooth Projector Startup Sequence (dims house lights, spins reels, sweeps beam, counts down -> move near screen & video)
+        bootElapsed += dtSec;
+        if (bootElapsed >= 0.9 && !movedNearScreen) {
+          movedNearScreen = true;
+          const cw = container?.clientWidth || window.innerWidth;
+          const ch = container?.clientHeight || 560;
+          const aspectNow = cw / Math.max(1, ch);
+          cameraGoalRef.current = {
+            x: 0,
+            y: 1.78,
+            z: aspectNow < 1.1 ? 0.25 : -1.55,
+            yaw: 0,
+            pitch: 0.08,
+          };
+        }
+        const dimT = Math.min(1, bootElapsed / 0.5);
+        const beamT = Math.max(0, Math.min(1, (bootElapsed - 0.12) / 0.55));
+        const flicker = bootElapsed < 0.65 ? 0.65 + 0.35 * Math.abs(Math.sin(bootElapsed * 28)) : 1;
+
+        projLedMat.color.set('#22c55e');
+        projLedMat.emissive.set('#22c55e');
+        lensGlassMat.emissiveIntensity = 0.2 + 2.4 * beamT * flicker;
+        beamCone.visible = beamT > 0.02;
+        beamCone.scale.set(0.35 + 0.65 * beamT, 1, 0.35 + 0.65 * beamT);
+        (beamCone.material as THREE.MeshBasicMaterial).opacity = 0.14 * beamT * flicker;
+        screenBounceLight.intensity = 1.65 * beamT;
+
+        hemi.intensity = THREE.MathUtils.lerp(0.72, 0.24, dimT);
+        keyLight.intensity = THREE.MathUtils.lerp(0.56, 0.16, dimT);
+        accentPoint.intensity = THREE.MathUtils.lerp(1.2, 0.28, dimT);
+        sconceLights.forEach((l) => {
+          l.intensity = THREE.MathUtils.lerp(0.98, 0.18, dimT);
+        });
+        sconceBulbs.forEach((m) => {
+          m.emissiveIntensity = THREE.MathUtils.lerp(0.98, 0.22, dimT);
+        });
+
+        if (!reducedMotion) {
+          const reelRamp = Math.min(1, bootElapsed / 0.6);
+          reelFront.rotation.x += dtSec * 3.8 * reelRamp;
+          reelBack.rotation.x += dtSec * 3.8 * reelRamp;
+        }
+
+        if (lastCinemaDraw >= 0 && elapsedSec - lastCinemaDraw < 0.038) {
+          return;
+        }
+        lastCinemaDraw = elapsedSec;
+
+        if (bootElapsed < BOOT_DURATION) {
+          const countNum = Math.max(1, Math.ceil((BOOT_DURATION - bootElapsed) / (BOOT_DURATION / 3)));
+          cCtx.fillStyle = '#090b12';
+          cCtx.fillRect(0, 0, 1024, 512);
+
+          cCtx.strokeStyle = `rgba(253, 230, 138, ${0.4 + 0.45 * flicker})`;
+          cCtx.lineWidth = 4;
+          cCtx.beginPath();
+          cCtx.arc(512, 236, 92, 0, Math.PI * 2);
+          cCtx.stroke();
+          cCtx.beginPath();
+          cCtx.arc(512, 236, 70, 0, Math.PI * 2);
+          cCtx.stroke();
+
+          cCtx.fillStyle = '#fde68a';
+          cCtx.font = 'bold 74px "Plus Jakarta Sans", sans-serif';
+          cCtx.textAlign = 'center';
+          cCtx.textBaseline = 'middle';
+          cCtx.fillText(String(countNum), 512, 236);
+
+          cCtx.fillStyle = '#ffffff';
+          cCtx.font = 'bold 26px "Plus Jakarta Sans", sans-serif';
+          cCtx.fillText('TURNING ON PROJECTOR · SRKR AIDS-B', 512, 386);
+          cinemaTex.needsUpdate = true;
+          return;
+        }
+
+        const vid = tvVideoRef.current;
+        if (vid) {
+          if (vid.paused) {
+            vid.play().catch(() => {});
+          }
+          if (vid.readyState >= 2 && vid.videoWidth > 0) {
+            cCtx.fillStyle = '#07080d';
+            cCtx.fillRect(0, 0, 1024, 512);
+            const isPortrait = vid.videoHeight > vid.videoWidth;
+            if (isPortrait) {
+              const bgScale = Math.max(1024 / vid.videoWidth, 512 / vid.videoHeight);
+              const bw = vid.videoWidth * bgScale;
+              const bh = vid.videoHeight * bgScale;
+              cCtx.save();
+              cCtx.globalAlpha = 0.26;
+              cCtx.drawImage(vid, (1024 - bw) / 2, (512 - bh) / 2, bw, bh);
+              cCtx.restore();
+
+              const scale = Math.min(1024 / vid.videoWidth, 512 / vid.videoHeight);
+              const dw = vid.videoWidth * scale;
+              const dh = vid.videoHeight * scale;
+              cCtx.drawImage(vid, (1024 - dw) / 2, (512 - dh) / 2, dw, dh);
+            } else {
+              const scale = Math.max(1024 / vid.videoWidth, 512 / vid.videoHeight);
+              const dw = vid.videoWidth * scale;
+              const dh = vid.videoHeight * scale;
+              cCtx.drawImage(vid, (1024 - dw) / 2, (512 - dh) / 2, dw, dh);
+            }
+
+            cinemaTex.needsUpdate = true;
+            return;
+          }
+        }
+
+        // Loading / buffering screen while video initializes
+        cCtx.fillStyle = '#090b12';
+        cCtx.fillRect(0, 0, 1024, 512);
+        cCtx.fillStyle = '#fde68a';
+        cCtx.font = 'bold 30px "Plus Jakarta Sans", sans-serif';
+        cCtx.textAlign = 'center';
+        cCtx.fillText('STARTING AIDS-B VIDEO...', 512, 256);
+        cinemaTex.needsUpdate = true;
+      };
+    }
+
     // ==================== WOODEN BOOKSHELF IN CLEAR RIGHT-FRONT SIGHTLINE ====================
     const booksTuple: [MemoryBookData, MemoryBookData] = [
       roomBooksRef.current[0],
       roomBooksRef.current[1],
     ];
-    const { group: bookshelfGroup, bookAnims: rawBookAnims } = buildInteractiveBookshelf(
-      booksTuple,
-      texturesToDispose,
-      haloMat,
-      brassMat,
-    );
-    bookshelfGroup.position.set(isSignatureVenue ? 4.85 : 2.95, 0, isSignatureVenue ? -3.05 : -2.35);
-    bookshelfGroup.rotation.y = isSignatureVenue ? -0.78 : -0.45;
-    scene.add(bookshelfGroup);
+    let bookAnims: Array<{
+      pivot: THREE.Group;
+      coverPivot: THREE.Group;
+      basePos: THREE.Vector3;
+      baseRot: THREE.Euler;
+      hoverProgress: number;
+    }> = [];
+    if (!isCinemaVenue) {
+      const { group: bookshelfGroup, bookAnims: rawBookAnims } = buildInteractiveBookshelf(
+        booksTuple,
+        texturesToDispose,
+        haloMat,
+        brassMat,
+      );
+      bookshelfGroup.position.set(isSignatureVenue ? 4.85 : 2.95, 0, isSignatureVenue ? -3.05 : -2.35);
+      bookshelfGroup.rotation.y = isSignatureVenue ? -0.78 : -0.45;
+      scene.add(bookshelfGroup);
 
-    const bookAnims = rawBookAnims.map((b, idx) => {
-      const bData = booksTuple[idx];
-      interactables.push(b.pivot);
-      targetInfoMap.set(b.pivot, {
-        id: bData.id,
-        kind: 'book',
-        photo: null,
-        book: bData,
-        wallLabel: 'Bookshelf',
-        slotNumber: idx + 1,
+      bookAnims = rawBookAnims.map((b, idx) => {
+        const bData = booksTuple[idx];
+        interactables.push(b.pivot);
+        targetInfoMap.set(b.pivot, {
+          id: bData.id,
+          kind: 'book',
+          photo: null,
+          book: bData,
+          wallLabel: 'Bookshelf',
+          slotNumber: idx + 1,
+        });
+        return {
+          ...b,
+          hoverProgress: 0,
+        };
       });
-      return {
-        ...b,
-        hoverProgress: 0,
-      };
-    });
+    }
     let pickingBookIdx: number | null = null;
     let pickingElapsed = 0;
 
     // ==================== BUILD HANGING WALL PHOTO FRAMES & WIRED FAIRY LIGHTS ====================
-    const slots = computeWallSlots(effectivePhotos.length, isSignatureVenue);
+    const slots = computeWallSlots(
+      effectivePhotos.length,
+      isSignatureVenue ? 'signature-day' : isCinemaVenue ? 'cinema' : 'default',
+    );
     const isDense = slots.length > 12;
     const frameScale = isDense ? 1.04 : 1.34;
 
@@ -2350,8 +2869,10 @@ export function Room3DGallery({
       const info = targetInfoMap.get(obj);
       if (info?.kind === 'book') {
         obj.scale.setScalar(active ? 1.09 : 1);
-      } else if (info?.kind === 'tv') {
+      } else if (info?.kind === 'tv' || info?.kind === 'projector') {
         obj.scale.setScalar(active ? 1.03 : 1);
+      } else if (info?.kind === 'screen') {
+        obj.scale.setScalar(active ? 1.01 : 1);
       } else if (info?.wallLabel === 'Ceiling Gallery') {
         obj.scale.setScalar(active ? 1.08 : 1);
       } else {
@@ -2402,6 +2923,10 @@ export function Room3DGallery({
         }
       }
 
+      if (isCinemaVenue) {
+        return;
+      }
+
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(interactables, true);
       let hitTarget: THREE.Object3D | null = null;
@@ -2447,6 +2972,9 @@ export function Room3DGallery({
       isDraggingLook = false;
       if (!wasClick) return;
 
+      if (isCinemaVenue) {
+        return;
+      }
       const rect = renderer.domElement.getBoundingClientRect();
       pointerNdc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
@@ -2474,7 +3002,7 @@ export function Room3DGallery({
       const info = targetInfoMap.get(obj);
       if (!info) return;
 
-      if (info.kind === 'tv') {
+      if (info.kind === 'tv' || info.kind === 'projector' || info.kind === 'screen') {
         toggleTvPower();
         return;
       }
@@ -2566,7 +3094,7 @@ export function Room3DGallery({
 
       const goal = cameraGoalRef.current;
       if (goal) {
-        const lerpRate = reducedMotion ? 1 : 0.1;
+        const lerpRate = reducedMotion ? 1 : isCinemaVenue ? 0.055 : 0.1;
         camera.position.x = THREE.MathUtils.lerp(camera.position.x, goal.x, lerpRate);
         camera.position.y = THREE.MathUtils.lerp(camera.position.y, goal.y, lerpRate);
         camera.position.z = THREE.MathUtils.lerp(camera.position.z, goal.z, lerpRate);
@@ -2638,6 +3166,10 @@ export function Room3DGallery({
         updateTvDisplay(clock.elapsedTime);
       }
 
+      if (updateCinemaDisplay) {
+        updateCinemaDisplay(dt, clock.elapsedTime);
+      }
+
       renderer.render(scene, camera);
     };
     animate();
@@ -2666,7 +3198,7 @@ export function Room3DGallery({
       });
       renderer.dispose();
     };
-  }, [expanded, roomKey, roomNumber, roomTitle, roomSubtitle, accentColor, photoSignature, reducedMotion]);
+  }, [expanded, isMobileCinema, roomKey, roomNumber, roomTitle, roomSubtitle, accentColor, photoSignature, reducedMotion]);
 
   return (
     <section
@@ -2708,18 +3240,22 @@ export function Room3DGallery({
               <span className="truncate font-display text-xs font-extrabold text-[#0e0e2c] sm:text-sm">
                 Room {roomNumber} · {roomTitle}
               </span>
-              <span className="shrink-0 rounded-full border border-[#0e0e2c] bg-[#fff3b0] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#0e0e2c]">
-                {effectivePhotos.length} {effectivePhotos.length === 1 ? 'Photo' : 'Photos'}
-              </span>
+              {roomKey !== 'terrace' && (
+                <span className="shrink-0 rounded-full border border-[#0e0e2c] bg-[#fff3b0] px-2 py-0.5 font-mono text-[10px] font-extrabold text-[#0e0e2c]">
+                  {effectivePhotos.length} {effectivePhotos.length === 1 ? 'Photo' : 'Photos'}
+                </span>
+              )}
             </div>
-            <p className="hidden text-[10px] font-semibold text-[#4b4b63] lg:block">
-              Drag to look around · WASD or tap floor to walk · Hover any frame for details · Click to zoom
-            </p>
+            {roomKey !== 'terrace' && (
+              <p className="hidden text-[10px] font-semibold text-[#4b4b63] lg:block">
+                Drag to look around · WASD or tap floor to walk · Hover any frame for details · Click to zoom
+              </p>
+            )}
           </div>
         </div>
 
         <div className="flex max-w-full items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
-          {expanded && (
+          {expanded && roomKey !== 'terrace' && (
             <>
               {(
                 [
@@ -2744,19 +3280,139 @@ export function Room3DGallery({
             </>
           )}
 
+          {expanded && roomKey === 'terrace' && (
+            <>
+              <button
+                type="button"
+                onClick={() => toggleTvPower()}
+                className={`ink-pill touch-manipulation inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-extrabold ${
+                  tvOn
+                    ? 'bg-[#22c55e] text-[#052e16]'
+                    : 'bg-[#ffd93b] text-[#0e0e2c]'
+                }`}
+              >
+                <Power className="h-3.5 w-3.5" />
+                <span>{tvOn ? 'Turn OFF Projector' : 'Turn ON Projector'}</span>
+              </button>
+              {tvOn && (
+                <button
+                  type="button"
+                  onClick={() => setTvMuted((prev) => !prev)}
+                  className="ink-pill touch-manipulation inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-2.5 py-1.5 text-[11px] font-extrabold text-[#0e0e2c]"
+                >
+                  {tvMuted ? (
+                    <VolumeX className="h-3.5 w-3.5 text-[#b91c1c]" />
+                  ) : (
+                    <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
+                  )}
+                  <span>{tvMuted ? 'Unmute' : 'Sound ON'}</span>
+                </button>
+              )}
+            </>
+          )}
+
           <button
             type="button"
             onClick={() => setExpanded((prev) => !prev)}
             className="ink-pill touch-manipulation inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c] sm:px-3"
           >
             {expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
-            <span>{expanded ? 'Hide 3D' : 'Open 3D'}</span>
+            <span>
+              {expanded ? (isMobileCinema ? 'Hide Screen' : 'Hide 3D') : isMobileCinema ? 'Open Screen' : 'Open 3D'}
+            </span>
           </button>
         </div>
       </div>
 
+      {/* Mobile Direct Video Theatre Mode (no WebGL overhead on phones, end-of-video First Floor prompt) */}
+      {expanded && isMobileCinema && (
+        <div className="relative flex min-h-0 flex-1 w-full flex-col items-center justify-center overflow-hidden bg-gradient-to-b from-[#170912] via-[#0c0a14] to-[#120912] px-3 py-4 max-sm:landscape:h-[80dvh] sm:min-h-[420px]">
+          <div className="mb-2 text-center font-mono text-[10px] font-extrabold uppercase tracking-[0.22em] text-[#fde68a]/85">
+            Cinema · SRKR AIDS-B Theatre
+          </div>
+
+          <div className="relative flex h-full max-h-[68dvh] w-full max-w-2xl flex-1 items-center justify-center overflow-hidden rounded-2xl border-[3px] border-[#d4af37]/75 bg-black shadow-[0_14px_40px_rgba(0,0,0,0.75)]">
+            {activeVideoSrc && (
+              <video
+                ref={tvVideoRef}
+                src={activeVideoSrc}
+                controls={tvOn && mobileBootReady && !mobileEnded}
+                playsInline
+                muted={tvMuted}
+                preload="auto"
+                onEnded={() => setMobileEnded(true)}
+                className={`h-full w-full object-contain transition-opacity duration-300 ${
+                  tvOn && mobileBootReady && !mobileEnded
+                    ? 'opacity-100'
+                    : 'pointer-events-none opacity-0'
+                }`}
+              />
+            )}
+
+            {!tvOn && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-gradient-to-b from-[#1a1524] to-[#0c0a12] p-6 text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-[#d4af37] bg-[#2a1220] text-[#fde68a]">
+                  <Film className="h-7 w-7" />
+                </span>
+                <p className="mt-4 font-display text-xl font-extrabold text-[#fca5a5]">
+                  PROJECTOR IS OFF
+                </p>
+                <p className="mt-1.5 max-w-xs text-xs font-semibold text-[#e2e8f0]">
+                  Tap <strong className="text-[#ffd93b]">Turn ON Projector</strong> above to start the AIDS-B cinema screening.
+                </p>
+              </div>
+            )}
+
+            {tvOn && !mobileBootReady && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#090b12] p-6 text-center">
+                <div className="flex h-20 w-20 animate-pulse items-center justify-center rounded-full border-4 border-[#fde68a] text-[#fde68a]">
+                  <Film className="h-9 w-9 animate-spin" />
+                </div>
+                <p className="mt-4 font-display text-base font-extrabold tracking-wide text-[#fde68a]">
+                  TURNING ON PROJECTOR · SRKR AIDS-B
+                </p>
+                <p className="mt-1 text-xs font-semibold text-white/75">
+                  Starting video screening...
+                </p>
+              </div>
+            )}
+
+            {tvOn && mobileEnded && (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#090b12]/95 p-6 text-center backdrop-blur-sm">
+                <span className="inline-block rounded-full border border-[#d4af37] bg-[#2a1220] px-3 py-1 font-mono text-[10px] font-extrabold uppercase tracking-widest text-[#fde68a]">
+                  Screening Complete
+                </span>
+                <h3 className="mt-3 font-display text-2xl font-extrabold text-white">
+                  SRKR AIDS-B Cinema
+                </h3>
+                <p className="mt-1 max-w-xs text-xs font-medium text-[#cbd5e1]">
+                  Hope you enjoyed our memories on the big screen!
+                </p>
+                <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
+                  <Link
+                    to="/floor"
+                    className="ink-pill touch-manipulation inline-flex items-center gap-2 rounded-full bg-[#3ed48c] px-5 py-2.5 text-xs font-extrabold text-[#0e0e2c]"
+                  >
+                    <ArrowLeft className="h-4 w-4" />
+                    <span>Back to First Floor</span>
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleReplayMobileCinema}
+                    className="ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full bg-white px-4 py-2.5 text-xs font-extrabold text-[#0e0e2c]"
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Watch Again</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* 3D Canvas Viewport */}
-      {expanded && (
+      {expanded && !isMobileCinema && (
           <div
             className={
               layout === 'card'
@@ -2765,7 +3421,8 @@ export function Room3DGallery({
             }
             style={{
               cursor:
-                inspected?.kind === 'book' || inspected?.kind === 'tv' || inspected?.photo
+                roomKey !== 'terrace' &&
+                (inspected?.kind === 'book' || inspected?.kind === 'tv' || inspected?.photo)
                   ? 'pointer'
                   : 'grab',
             }}
@@ -2777,66 +3434,68 @@ export function Room3DGallery({
               className="absolute bottom-3 left-3 z-20"
             />
 
-            {/* Quick Pick-Book Shelf Pill on Top-Left of Canvas */}
-            <div className="absolute left-3 right-3 top-3 z-20 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
-              <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
-                {roomBooks.map((bk) => (
-                  <button
-                    key={bk.id}
-                    type="button"
-                    onClick={() => setOpenBook(bk)}
-                    className="ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
-                  >
-                    <BookOpen className="h-3.5 w-3.5" style={{ color: bk.coverColor }} />
-                    <span>{bk.volumeLabel}</span>
-                  </button>
-                ))}
-              </div>
-
-              {roomKey === 'signature-day' && (
+            {/* Quick Pick-Book Shelf Pill on Top-Left of Canvas (hidden in Cinema) */}
+            {roomKey !== 'terrace' && (
+              <div className="absolute left-3 right-3 top-3 z-20 flex flex-wrap items-center justify-between gap-1.5 pointer-events-none">
                 <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
-                  <button
-                    type="button"
-                    onClick={() => toggleTvPower()}
-                    className={`ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold ${
-                      tvOn
-                        ? 'bg-[#22c55e] text-[#052e16]'
-                        : 'bg-[#1e293b] text-white'
-                    }`}
-                  >
-                    <Power className="h-3.5 w-3.5" />
-                    <span>TV: {tvOn ? 'ON' : 'OFF'}</span>
-                  </button>
-                  {tvOn && (
+                  {roomBooks.map((bk) => (
+                    <button
+                      key={bk.id}
+                      type="button"
+                      onClick={() => setOpenBook(bk)}
+                      className="ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
+                    >
+                      <BookOpen className="h-3.5 w-3.5" style={{ color: bk.coverColor }} />
+                      <span>{bk.volumeLabel}</span>
+                    </button>
+                  ))}
+                </div>
+
+                {roomKey === 'signature-day' && (
+                  <div className="flex flex-wrap items-center gap-1.5 pointer-events-auto">
                     <button
                       type="button"
-                      onClick={() => setTvMuted((prev) => !prev)}
-                      className="ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
+                      onClick={() => toggleTvPower()}
+                      className={`ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-extrabold ${
+                        tvOn
+                          ? 'bg-[#22c55e] text-[#052e16]'
+                          : 'bg-[#1e293b] text-white'
+                      }`}
                     >
-                      {tvMuted ? (
-                        <VolumeX className="h-3.5 w-3.5 text-[#b91c1c]" />
-                      ) : (
-                        <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
-                      )}
-                      <span>{tvMuted ? 'Unmute TV' : 'Sound ON'}</span>
+                      <Power className="h-3.5 w-3.5" />
+                      <span>TV: {tvOn ? 'ON' : 'OFF'}</span>
                     </button>
-                  )}
-                  <label className="ink-pill touch-manipulation inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c]">
-                    <Upload className="h-3.5 w-3.5 text-[#0f5132]" />
-                    <span>{customVideoName ? 'Change Video' : 'Play Video (.mp4)'}</span>
-                    <input
-                      type="file"
-                      accept="video/*"
-                      onChange={handleUploadTvVideo}
-                      className="sr-only"
-                    />
-                  </label>
-                </div>
-              )}
-            </div>
+                    {tvOn && (
+                      <button
+                        type="button"
+                        onClick={() => setTvMuted((prev) => !prev)}
+                        className="ink-pill touch-manipulation inline-flex items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-2.5 py-1 text-[11px] font-extrabold text-[#0e0e2c]"
+                      >
+                        {tvMuted ? (
+                          <VolumeX className="h-3.5 w-3.5 text-[#b91c1c]" />
+                        ) : (
+                          <Volume2 className="h-3.5 w-3.5 text-[#15803d]" />
+                        )}
+                        <span>{tvMuted ? 'Unmute' : 'Sound ON'}</span>
+                      </button>
+                    )}
+                    <label className="ink-pill touch-manipulation inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[#fff8ec]/95 px-3 py-1 text-[11px] font-extrabold text-[#0e0e2c]">
+                      <Upload className="h-3.5 w-3.5 text-[#0f5132]" />
+                      <span>{customVideoName ? 'Change Video' : 'Play Video (.mp4)'}</span>
+                      <input
+                        type="file"
+                        accept="video/*"
+                        onChange={handleUploadTvVideo}
+                        className="sr-only"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
+            )}
 
-            {/* Live Cursor Hover Details Popup */}
-            {inspected && hoverScreenPos && (
+            {/* Live Cursor Hover Details Popup (disabled inside Cinema Theatre) */}
+            {roomKey !== 'terrace' && inspected && hoverScreenPos && (
               <div
                 className="ink-card pointer-events-none absolute z-30 w-60 rounded-2xl bg-white/95 p-3 backdrop-blur-md transition-transform duration-75 sm:w-64"
                 style={{
@@ -2938,6 +3597,19 @@ export function Room3DGallery({
             </div>
           )}
         </div>
+      )}
+
+      {/* Live DOM-mounted <video> element for 3D canvas rooms (Signature Day TV & Desktop Cinema) */}
+      {activeVideoSrc && !isMobileCinema && (
+        <video
+          ref={tvVideoRef}
+          src={activeVideoSrc}
+          loop
+          playsInline
+          muted={tvMuted}
+          preload="auto"
+          className="pointer-events-none fixed left-0 top-0 h-px w-px opacity-[0.001]"
+        />
       )}
 
       {/* Open Hardcover Memory Book Modal (Left: Photo, Right: Notes & Tags) */}

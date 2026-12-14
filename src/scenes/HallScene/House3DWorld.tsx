@@ -1087,7 +1087,7 @@ export function House3DWorld({ activeWall }: House3DWorldProps) {
         id: cr?.id || `cr-${idx + 1}`,
         kind: 'cr',
         title: cr?.name || `Class Representative ${idx + 1}`,
-        subtitle: cr?.regNo || 'crs.ts',
+        subtitle: cr?.regNo || 'SRKR 2027 · AIDS-B',
         badge: cr?.role || 'Class Representative',
         memoryText: cr?.quote || 'Welcome home. Look around.',
         thumbnail: cr?.photo,

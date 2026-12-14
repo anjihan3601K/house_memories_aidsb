@@ -14,7 +14,7 @@ function getRoomTitle(pathname: string): string {
   if (pathname === '/room/signature-day') return 'Signature Day Room';
   if (pathname === '/room/special-guests') return 'Special Guests Room';
   if (pathname === '/room/heroes') return 'Heroes Room';
-  if (pathname === '/room/terrace') return 'The Terrace';
+  if (pathname === '/room/cinema' || pathname === '/room/terrace') return 'Cinema Room';
   return 'Memory Room';
 }
 

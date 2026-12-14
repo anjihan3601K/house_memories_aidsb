@@ -11,6 +11,7 @@ const routePrefetchMap: Record<string, () => Promise<unknown>> = {
   '/room/signature-day': () => import('@/rooms/SignatureDay/SignatureDayRoom'),
   '/room/special-guests': () => import('@/rooms/SpecialGuests/SpecialGuestsRoom'),
   '/room/heroes': () => import('@/rooms/Heroes/HeroesRoom'),
+  '/room/cinema': () => import('@/rooms/Terrace/TerraceRoom'),
   '/room/terrace': () => import('@/rooms/Terrace/TerraceRoom'),
 };
 

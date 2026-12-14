@@ -260,7 +260,7 @@ export function HallScene() {
                   <span>Climb up to the First Floor</span>
                 </div>
                 <p className="mt-1 text-xs text-[#e6d8b9]/80">
-                  Trips · Exams · Signature Day · Special Guests · Heroes · The Terrace
+                  Trips · Exams · Signature Day · Special Guests · Heroes · Cinema
                 </p>
               </button>
             </div>

@@ -15,7 +15,8 @@ const ROUTE_TIPS: Record<string, string> = {
   '/room/signature-day': 'Draw your own signature and pin it to the wall!',
   '/room/special-guests': 'Celebrate the mentors and guests who inspired us.',
   '/room/heroes': 'Filter by category to meet our class champions.',
-  '/room/terrace': 'Leave a sticky note in the guestbook or try Surprise me!',
+  '/room/cinema': 'Click the 3D Cinema Projector to turn it ON and play the AIDS-B video!',
+  '/room/terrace': 'Click the 3D Cinema Projector to turn it ON and play the AIDS-B video!',
 };
 
 export function MascotGuide() {

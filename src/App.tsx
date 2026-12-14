@@ -77,6 +77,7 @@ function AppShell() {
               <Route path="/room/signature-day" element={<SignatureDayRoom />} />
               <Route path="/room/special-guests" element={<SpecialGuestsRoom />} />
               <Route path="/room/heroes" element={<HeroesRoom />} />
+              <Route path="/room/cinema" element={<TerraceRoom />} />
               <Route path="/room/terrace" element={<TerraceRoom />} />
               <Route path="*" element={<NotFoundPage />} />
             </Routes>

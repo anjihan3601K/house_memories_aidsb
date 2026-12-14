@@ -127,7 +127,7 @@ export function HouseMapModal({ isOpen, onClose }: HouseMapModalProps) {
               <section>
                 <div className="mb-3 flex items-center justify-between">
                   <h3 className="text-xs font-extrabold uppercase tracking-widest text-[#0e0e2c]">
-                    First Floor & Terrace
+                    First Floor &amp; Cinema
                   </h3>
                   <Link
                     to="/floor"

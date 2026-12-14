@@ -48,11 +48,11 @@ export const FIRST_FLOOR_ROOMS: RoomDefinition[] = [
   },
   {
     slug: 'terrace',
-    title: 'The Terrace',
-    subtitle: 'Open-Air Night Sky',
+    title: 'Cinema',
+    subtitle: 'AIDS-B Theatre',
     accent: '#b892ff',
     glow: 'rgba(184, 146, 255, 0.35)',
-    route: '/room/terrace',
-    description: 'String lights, farewell countdown, sticky-note guestbook, and random memories.',
+    route: '/room/cinema',
+    description: 'Velvet theatre with interactive 3D projector, AIDS-B big-screen screening, countdown, and guestbook.',
   },
 ];

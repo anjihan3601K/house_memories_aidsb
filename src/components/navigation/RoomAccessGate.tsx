@@ -42,8 +42,14 @@ const ROOM_META: Record<string, { label: string; backTo: string; backLabel: stri
     backLabel: 'Back to First Floor',
     accent: '#ffd93b',
   },
+  '/room/cinema': {
+    label: 'Cinema Room',
+    backTo: '/floor',
+    backLabel: 'Back to First Floor',
+    accent: '#ff86b8',
+  },
   '/room/terrace': {
-    label: 'The Terrace',
+    label: 'Cinema Room',
     backTo: '/floor',
     backLabel: 'Back to First Floor',
     accent: '#ff86b8',

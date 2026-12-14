@@ -187,7 +187,7 @@ export interface RoomDefinition {
   subtitle: string;
   accent: string;
   glow: string;
-  route: `/room/${RoomSlug}`;
+  route: `/room/${RoomSlug}` | '/room/cinema';
   description: string;
 }
 

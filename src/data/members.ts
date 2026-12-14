@@ -240,8 +240,8 @@ export const MEMBERS: Member[] = [
     "name": "Madineni Hanumantha Rao",
     "batch": "C",
     "photo": {
-      "thumbnail": "/photos/members/thumbnails/23B91A54A0.svg",
-      "full": "/photos/members/full/23B91A54A0.svg"
+      "thumbnail": "/photos/members/thumbnails/23B91A54A0.jpg",
+      "full": "/photos/members/full/23B91A54A0.jpg"
     }
   },
   {
@@ -393,8 +393,8 @@ export const MEMBERS: Member[] = [
     "name": "Nadapana Mohana Sravya",
     "batch": "E",
     "photo": {
-      "thumbnail": "/photos/members/thumbnails/23B91A54B7.svg",
-      "full": "/photos/members/full/23B91A54B7.svg"
+      "thumbnail": "/photos/members/thumbnails/23B91A54B7.jpg",
+      "full": "/photos/members/full/23B91A54B7.jpg"
     }
   },
   {
@@ -591,8 +591,8 @@ export const MEMBERS: Member[] = [
     "name": "Potupireddy Rohith Kumar",
     "batch": "G",
     "photo": {
-      "thumbnail": "/photos/members/thumbnails/23B91A54D9.svg",
-      "full": "/photos/members/full/23B91A54D9.svg"
+      "thumbnail": "/photos/members/thumbnails/23B91A54D9.jpg",
+      "full": "/photos/members/full/23B91A54D9.jpg"
     }
   },
   {
@@ -627,8 +627,8 @@ export const MEMBERS: Member[] = [
     "name": "Pushpala Kavya Varshitha",
     "batch": "G",
     "photo": {
-      "thumbnail": "/photos/members/thumbnails/23B91A54E3.svg",
-      "full": "/photos/members/full/23B91A54E3.svg"
+      "thumbnail": "/photos/members/thumbnails/23B91A54E3.jpg",
+      "full": "/photos/members/full/23B91A54E3.jpg"
     }
   },
   {

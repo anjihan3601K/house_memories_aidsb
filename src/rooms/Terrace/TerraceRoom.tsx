@@ -1,37 +1,15 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowLeft, CalendarClock, Send, Shuffle, Sparkles, Stars, X } from 'lucide-react';
+import { ArrowLeft, CalendarClock, Film, Send } from 'lucide-react';
 import { HOUSE_CONFIG } from '@/data/house';
 import { INITIAL_GUESTBOOK_ENTRIES } from '@/data/guestbook';
-import { MEMBERS } from '@/data/members';
-import { GROUP_PHOTOS } from '@/data/groupPhotos';
-import { TRIPS } from '@/data/trips';
-import { EXAM_MEMORIES } from '@/data/exams';
-import { HEROES } from '@/data/heroes';
-import { SPECIAL_GUESTS } from '@/data/guests';
 import type { GuestbookEntry } from '@/types';
 import { addStoredGuestbookEntry, getStoredGuestbook } from '@/lib/storage';
-import { ProgressiveImage } from '@/components/common/ProgressiveImage';
-import { EmptyState } from '@/components/common/EmptyState';
 import { ScrapbookSticker } from '@/components/common/ScrapbookStickers';
 import { Room3DGallery } from '@/components/room-3d/Room3DGallery';
-import {
-  SharedGroupMemoriesSection,
-  toGroupLightboxItems,
-} from '@/components/room-3d/SharedGroupMemoriesSection';
-import { Lightbox, type LightboxItem } from '@/components/lightbox/Lightbox';
 import { useAudio } from '@/hooks/useAudio';
 import { useMascot } from '@/hooks/useMascot';
-
-interface RandomMemoryItem {
-  kind: string;
-  title: string;
-  subtitle?: string;
-  body?: string;
-  photo?: string;
-  link?: string;
-}
 
 const NOTE_COLORS: {
   id: GuestbookEntry['color'];
@@ -73,11 +51,6 @@ export default function TerraceRoom() {
   const [countdown, setCountdown] = useState(() =>
     computeRemaining(HOUSE_CONFIG.farewellDateISO),
   );
-  const [randomMemory, setRandomMemory] = useState<RandomMemoryItem | null>(null);
-  const [noMemoryAlert, setNoMemoryAlert] = useState(false);
-  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
-
-  const terraceLightboxItems: LightboxItem[] = useMemo(() => toGroupLightboxItems(), []);
 
   useEffect(() => {
     setRoomAudio('terrace');
@@ -90,84 +63,6 @@ export default function TerraceRoom() {
     }, 1000);
     return () => window.clearInterval(timer);
   }, []);
-
-  const memoryPool = useMemo<RandomMemoryItem[]>(() => {
-    const pool: RandomMemoryItem[] = [];
-    for (const m of MEMBERS) {
-      if (m.memory) {
-        pool.push({
-          kind: 'Classmate Memory',
-          title: m.name,
-          subtitle: m.regNo,
-          body: m.memory,
-          photo: m.photo?.thumbnail,
-          link: `/member/${encodeURIComponent(m.regNo)}`,
-        });
-      }
-    }
-    for (const gp of GROUP_PHOTOS) {
-      pool.push({
-        kind: 'Group Photo',
-        title: gp.title,
-        subtitle: `${gp.event} · ${gp.year}`,
-        body: gp.caption,
-        photo: gp.full || gp.thumbnail,
-        link: '/hall/photos',
-      });
-    }
-    for (const trip of TRIPS) {
-      pool.push({
-        kind: 'Class Trip',
-        title: trip.title,
-        subtitle: `${trip.destination} · ${trip.dateLabel}`,
-        body: trip.description,
-        photo: trip.coverPhoto,
-        link: '/room/trips',
-      });
-    }
-    for (const ex of EXAM_MEMORIES) {
-      pool.push({
-        kind: 'Exam Story',
-        title: ex.title,
-        subtitle: [ex.subject, ex.semester].filter(Boolean).join(' · '),
-        body: ex.story,
-        photo: ex.photo?.thumbnail,
-        link: '/room/exams',
-      });
-    }
-    for (const h of HEROES) {
-      pool.push({
-        kind: 'Class Hero',
-        title: h.name,
-        subtitle: h.achievementTitle,
-        body: h.story,
-        photo: h.photo,
-        link: '/room/heroes',
-      });
-    }
-    for (const g of SPECIAL_GUESTS) {
-      pool.push({
-        kind: 'Special Guest',
-        title: g.name,
-        subtitle: g.designation,
-        body: g.description,
-        photo: g.photo,
-        link: '/room/special-guests',
-      });
-    }
-    return pool;
-  }, []);
-
-  const handleSurpriseMe = () => {
-    if (memoryPool.length === 0) {
-      setNoMemoryAlert(true);
-      setRandomMemory(null);
-      return;
-    }
-    setNoMemoryAlert(false);
-    const chosen = memoryPool[Math.floor(Math.random() * memoryPool.length)];
-    setRandomMemory(chosen);
-  };
 
   const handlePostGuestbook = (e: React.FormEvent) => {
     e.preventDefault();
@@ -183,25 +78,21 @@ export default function TerraceRoom() {
     setEntries([...stored, ...INITIAL_GUESTBOOK_ENTRIES]);
     setAuthor('');
     setMessage('');
-    celebrate('Sticky note posted on the terrace!');
+    celebrate('Sticky note posted in Cinema!');
   };
 
   return (
-    <main className="relative min-h-[calc(100vh-57px)] overflow-hidden bg-gradient-to-b from-[#1e1638] via-[#4a2b4d] to-[#fff8ec] pb-16">
+    <main className="relative min-h-[calc(100vh-57px)] overflow-hidden bg-gradient-to-b from-[#170f21] via-[#3b192d] to-[#fff8ec] pb-16">
       <Room3DGallery
         roomKey="terrace"
         roomNumber="106"
-        roomTitle="The Terrace"
-        roomSubtitle="Open-Air Night Sky"
+        roomTitle="Cinema"
+        roomSubtitle="AIDS-B Theatre"
         accentColor="#b892ff"
         photos={[]}
-        onOpenLightbox={(id) => {
-          const idx = terraceLightboxItems.findIndex((x) => x.id === id);
-          if (idx >= 0) setLightboxIndex(idx);
-        }}
       />
 
-      {/* Night sky string lights header */}
+      {/* Theatre marquee lights header */}
       <div aria-hidden="true" className="pointer-events-none relative overflow-hidden">
         <svg viewBox="0 0 1200 100" className="h-20 w-full" preserveAspectRatio="none">
           <path d="M0 18 Q300 68 600 22 T1200 24" fill="none" stroke="#0e0e2c" strokeWidth="3" />
@@ -222,14 +113,14 @@ export default function TerraceRoom() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <span className="ink-card flex h-12 w-12 items-center justify-center rounded-2xl bg-[#b892ff] text-[#0e0e2c]">
-              <Stars className="h-6 w-6" />
+              <Film className="h-6 w-6" />
             </span>
             <div>
               <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-[#ffd93b]">
-                Room 106 · Open-Air Night Terrace
+                Room 106 · AIDS-B Cinema Theatre
               </span>
               <h1 className="font-display text-3xl font-extrabold text-white">
-                The Terrace
+                Cinema
               </h1>
             </div>
           </div>
@@ -243,144 +134,55 @@ export default function TerraceRoom() {
           </Link>
         </div>
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <section className="ink-card rounded-3xl bg-white p-6 lg:col-span-7">
-            <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-[#4b4b63]">
-              <CalendarClock className="h-4 w-4 text-[#0e0e2c]" />
-              {HOUSE_CONFIG.farewellLabel || 'Farewell Countdown'}
-            </div>
+        <section className="ink-card rounded-3xl bg-white p-6">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-[#4b4b63]">
+            <CalendarClock className="h-4 w-4 text-[#0e0e2c]" />
+            {HOUSE_CONFIG.farewellLabel || 'Farewell Countdown'}
+          </div>
 
-            {countdown ? (
-              <div className="mt-4 grid grid-cols-4 gap-3 text-center">
-                {[
-                  { label: 'Days', value: countdown.days },
-                  { label: 'Hours', value: countdown.hours },
-                  { label: 'Minutes', value: countdown.minutes },
-                  { label: 'Seconds', value: countdown.seconds },
-                ].map((unit) => (
-                  <div
-                    key={unit.label}
-                    className="rounded-2xl border-2 border-[#0e0e2c] bg-[#fff3b0] p-3"
-                  >
-                    <div className="font-display text-2xl font-extrabold text-[#0e0e2c] sm:text-4xl">
-                      {String(unit.value).padStart(2, '0')}
-                    </div>
-                    <div className="mt-1 text-[11px] font-bold uppercase tracking-wider text-[#4b4b63]">
-                      {unit.label}
-                    </div>
+          {countdown ? (
+            <div className="mt-4 grid grid-cols-4 gap-3 text-center">
+              {[
+                { label: 'Days', value: countdown.days },
+                { label: 'Hours', value: countdown.hours },
+                { label: 'Minutes', value: countdown.minutes },
+                { label: 'Seconds', value: countdown.seconds },
+              ].map((unit) => (
+                <div
+                  key={unit.label}
+                  className="rounded-2xl border-2 border-[#0e0e2c] bg-[#fff3b0] p-3"
+                >
+                  <div className="font-display text-2xl font-extrabold text-[#0e0e2c] sm:text-4xl">
+                    {String(unit.value).padStart(2, '0')}
                   </div>
-                ))}
-              </div>
-            ) : (
-              <div className="mt-4 rounded-2xl border-2 border-dashed border-[#0e0e2c]/40 bg-[#fff8ec] p-4">
-                <p className="font-hand text-2xl font-bold text-[#0e0e2c]">
-                  Graduation date not set yet
-                </p>
-                <p className="mt-1 text-xs font-medium text-[#4b4b63]">
-                  Set <code className="rounded bg-[#ffd93b] px-1 font-bold">farewellDateISO</code> in{' '}
-                  <code className="rounded bg-[#ffd93b] px-1 font-bold">/src/data/house.ts</code> to activate the live
-                  countdown.
-                </p>
-              </div>
-            )}
-          </section>
-
-          <section className="ink-card flex flex-col justify-between rounded-3xl bg-[#fff3b0] p-6 lg:col-span-5">
-            <div>
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-[#0e0e2c]">
-                  <Sparkles className="h-4 w-4" />
-                  Random Memory
+                  <div className="mt-1 text-[11px] font-bold uppercase tracking-wider text-[#4b4b63]">
+                    {unit.label}
+                  </div>
                 </div>
-                <ScrapbookSticker kind="headphones" className="h-8 w-8" />
-              </div>
-              <h2 className="mt-2 font-display text-xl font-extrabold text-[#0e0e2c]">
-                Revisit a moment from our 4 years
-              </h2>
-              <p className="mt-1 text-xs font-semibold text-[#4b4b63]">
-                Pulls a genuine memory from your uploaded classmates, trips, exams, photos, and heroes.
+              ))}
+            </div>
+          ) : (
+            <div className="mt-4 rounded-2xl border-2 border-dashed border-[#0e0e2c]/40 bg-[#fff8ec] p-4">
+              <p className="font-hand text-2xl font-bold text-[#0e0e2c]">
+                Graduation date not set yet
+              </p>
+              <p className="mt-1 text-xs font-medium text-[#4b4b63]">
+                Set <code className="rounded bg-[#ffd93b] px-1 font-bold">farewellDateISO</code> in{' '}
+                <code className="rounded bg-[#ffd93b] px-1 font-bold">/src/data/house.ts</code> to activate the live
+                countdown.
               </p>
             </div>
-
-            <button
-              type="button"
-              onClick={handleSurpriseMe}
-              className="ink-pill mt-5 inline-flex items-center justify-center gap-2 rounded-full bg-[#3ed48c] px-6 py-3 text-sm font-extrabold text-[#0e0e2c]"
-            >
-              <Shuffle className="h-4 w-4" />
-              Surprise me
-            </button>
-          </section>
-        </div>
-
-        {noMemoryAlert && (
-          <EmptyState
-            title="No memories available yet"
-            description="No memories available yet. Upload your class memories to get started."
-            hint="/src/data/"
-          />
-        )}
-
-        {randomMemory && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            className="ink-card relative rounded-3xl bg-white p-5"
-          >
-            <button
-              type="button"
-              onClick={() => setRandomMemory(null)}
-              aria-label="Close random memory"
-              className="ink-pill absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full bg-[#fff8ec] text-[#0e0e2c]"
-            >
-              <X className="h-4 w-4" />
-            </button>
-            <div className="flex flex-col gap-5 sm:flex-row sm:items-center">
-              {randomMemory.photo && (
-                <div className="h-40 w-full shrink-0 overflow-hidden rounded-2xl border-2 border-[#0e0e2c] sm:w-52">
-                  <ProgressiveImage
-                    src={randomMemory.photo}
-                    alt={randomMemory.title}
-                    width={400}
-                    height={300}
-                    className="h-full w-full"
-                  />
-                </div>
-              )}
-              <div className="space-y-2 pr-8">
-                <span className="inline-block rounded-full border-2 border-[#0e0e2c] bg-[#ffd93b] px-3 py-0.5 text-[11px] font-extrabold uppercase tracking-wider text-[#0e0e2c]">
-                  {randomMemory.kind}
-                </span>
-                <h3 className="font-display text-2xl font-extrabold text-[#0e0e2c]">
-                  {randomMemory.title}
-                </h3>
-                {randomMemory.subtitle && (
-                  <p className="text-xs font-bold text-[#4b4b63]">{randomMemory.subtitle}</p>
-                )}
-                {randomMemory.body && (
-                  <p className="font-hand text-2xl font-bold text-[#0e0e2c]">“{randomMemory.body}”</p>
-                )}
-                {randomMemory.link && (
-                  <Link
-                    to={randomMemory.link}
-                    className="inline-block pt-1 text-xs font-extrabold text-[#0e0e2c] underline underline-offset-4"
-                  >
-                    Open full memory →
-                  </Link>
-                )}
-              </div>
-            </div>
-          </motion.div>
-        )}
+          )}
+        </section>
 
         <section className="ink-card rounded-3xl bg-white p-6 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="font-display text-2xl font-extrabold text-[#0e0e2c]">
-                Terrace Guestbook
+                Cinema Guestbook
               </h2>
               <p className="text-xs font-semibold text-[#4b4b63]">
-                Pin a sticky note before we step out into the world
+                Pin a sticky note after watching the AIDS-B screening
               </p>
             </div>
             <ScrapbookSticker kind="friends-forever" />
@@ -429,7 +231,7 @@ export default function TerraceRoom() {
 
           {entries.length === 0 ? (
             <p className="rounded-2xl border-2 border-dashed border-[#0e0e2c]/25 bg-[#fff8ec] p-6 text-center text-sm font-semibold text-[#4b4b63]">
-              The terrace wall is waiting for its first sticky note. Be the first to write one above!
+              The cinema wall is waiting for its first sticky note. Be the first to write one above!
             </p>
           ) : (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -454,21 +256,7 @@ export default function TerraceRoom() {
             </div>
           )}
         </section>
-        <SharedGroupMemoriesSection
-          accentColor="#b892ff"
-          onSelectPhoto={(id) => {
-            const idx = terraceLightboxItems.findIndex((x) => x.id === id);
-            if (idx >= 0) setLightboxIndex(idx);
-          }}
-        />
       </div>
-
-      <Lightbox
-        items={terraceLightboxItems}
-        currentIndex={lightboxIndex}
-        onClose={() => setLightboxIndex(null)}
-        onChangeIndex={(next) => setLightboxIndex(next)}
-      />
     </main>
   );
 }

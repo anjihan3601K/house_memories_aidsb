@@ -11,6 +11,12 @@ pnpm-debug.log*
 .DS_Store
 Thumbs.db
 
+# Large source videos & raw PDFs (compressed web media lives in public/videos/)
+AIDS-B_2023-2027_4-1_Signing_Off.mp4
+AIDS-B_Regd_Order_Original.mp4
+B SEC.mp4
+*.pdf
+
 # Environment & editor files
 .env
 .env.*
